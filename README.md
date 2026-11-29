@@ -378,3 +378,7 @@ Appearance also includes curated **iOS** and **Material You** base swatches. Pic
 ## v2.24.13 — Scheduled push verification
 
 Notifications shows the device time zone and the Worker-confirmed alarm instead of only an on-device estimate. Sync can recover a missing browser subscription using the current pairing. Meal reminders and the separate **Test in 1 minute** use encrypted, generic push messages, with no meal records sent. The instant test and real meal rules still work independently. Redeploy the existing Worker without rotating its keys, then reopen the app online and tap **Sync now**. See [Worker setup and verification](push-worker/README.md).
+
+## v2.24.14 — Planned totals on Today
+
+Today → Overview shows the selected day’s planned calories, protein, carbs, and fat beneath the Planned meals title. Totals exclude skipped meals, retain meals already logged, and are separate from Logged so far and daily goals. Today’s copied feedback prompt includes the same plan totals.

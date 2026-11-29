@@ -391,3 +391,28 @@ test('appearance uses named groups with headings inside the font and color cards
  assert.match(html,/<div class="appearance-fonts" role="group" aria-labelledby="appearance-fonts-title"><h3 id="appearance-fonts-title" class="appearance-group-title">App font<\/h3>/);
  assert.match(html,/<div class="appearance-colors" role="group" aria-labelledby="appearance-colors-title"><h3 id="appearance-colors-title" class="appearance-group-title">Theme colors<\/h3>/);
 });
+
+test('Overview shows the selected day’s full non-skipped plan totals below the title, independently of actual intake',async()=>{
+ const date='2026-05-18',other='2026-05-19',allSkipped='2026-05-20',seed=storage();
+ const meal={id:'overview-planned-logged',name:'Planned breakfast',time:'08:00',portion:'1 serving',calories:345.5,protein:23,carbs:50,fat:10};
+ const dinner={...meal,id:'overview-planned-dinner',name:'Planned dinner',time:'19:00',calories:500,protein:30,carbs:40,fat:20};
+ seed.plans[date]={meals:[meal,dinner,{...meal,id:'overview-planned-skipped',name:'Skipped snack',time:'13:00',skipped:true}]};
+ seed.plans[other]={meals:[{...dinner,id:'other-date',calories:222}]};
+ seed.plans[allSkipped]={meals:[{...meal,skipped:true}]};
+ seed.days[date]={meals:[{...meal,id:'overview-actual',planMealId:meal.id,calories:180,protein:12}],drinks:[{id:'overview-drink',type:'Other',time:'10:00',ounces:12,calories:135,protein:0,carbs:25,fat:0}],complete:false};
+ memory.set('fuel-and-flow-v1',JSON.stringify(seed));await import('../app.js?overview-planned-totals');
+ const html=()=>element('#app').innerHTML;
+ const summary=()=>html().match(/<dl class="quick-plan-totals"[^>]*>[\s\S]*?<\/dl>/)?.[0]||'';
+ await click({action:'open-day',date});await click({action:'nav',view:'today',panel:'overview'});
+ assert.match(html(),/Planned meals<\/span><\/h2>[\s\S]*?Add food<\/button><\/div><dl class="quick-plan-totals"/);
+ for(const [label,value,unit] of [['Calories','845.5','kcal'],['Protein','53','g'],['Carbs','90','g'],['Fat','30','g']]){
+  assert.ok(summary().includes('<dt>'+label+'</dt><dd>'+value+' <small>'+unit+'</small>'),label);
+ }
+ assert.match(html(),/data-overview-nutrient="calories"[\s\S]*?315/);
+ await click({action:'delete-planned-meal',date,id:dinner.id});element('#confirm-action').onclick();
+ assert.match(summary(),/<dd>345\.5 <small>kcal/);
+ assert.equal(storage().days[date].meals[0].calories,180);
+ await click({action:'next-day'});assert.match(summary(),/<dd>222 <small>kcal/);
+ await click({action:'next-day'});assert.equal(summary(),'');assert.match(html(),/Skipped/);
+ await click({action:'next-day'});assert.equal(summary(),'');assert.match(html(),/No meals planned for this date/);
+});

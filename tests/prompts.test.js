@@ -33,3 +33,16 @@ test('generated prompts match current Overview weight, meal warning and exercise
  }
  assert.match(planPrompt(state,'2026-10-19'),/"schemaVersion":1,"weekStart":"2026-10-19","days"/);
 });
+
+test('Today feedback gives plan totals independently of logged intake and remaining planned meals',()=>{
+ const s=fixture(),planned=s.plans[date].meals[0];
+ s.days[date].meals[0].planMealId=planned.id;
+ s.plans[date].meals.push({...planned,id:'skipped',skipped:true});
+ const copy=()=>JSON.parse(dailyFeedbackPrompt(s,date).split('Current daily snapshot:\n')[1].split('\nRating scales:')[0]);
+ const snapshot=copy();
+ assert.deepEqual(snapshot.overviewPlannedMealTotals,{calories:200,protein:4,carbs:45,fat:0});
+ assert.equal(snapshot.overviewLoggedIntake.calories,340);
+ assert.deepEqual(snapshot.unloggedPlannedMeals,[]);
+ s.plans[date].meals[0].skipped=true;
+ assert.equal(copy().overviewPlannedMealTotals,null);
+});
