@@ -71,6 +71,11 @@
 .quick-today-heading h2{font-size:25px;margin-bottom:2px}
 .quick-plan,.quick-water,.quick-today-details{margin:12px 0;padding:16px 18px}
 .quick-plan .card-head,.quick-water .card-head{margin-bottom:8px}
+.quick-plan-totals{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,54px),1fr));gap:8px 10px;margin:0 0 10px;padding:2px 0 10px;border-bottom:1px solid var(--line)}
+.quick-plan-totals dt,.quick-plan-totals dd small{font-size:12px}
+.quick-plan-totals dt,.quick-plan-totals dd{overflow-wrap:anywhere}
+.quick-plan-totals dd{margin:2px 0 0;font-size:16px;font-weight:750;font-variant-numeric:tabular-nums}
+.quick-plan-totals dd small{font-weight:500}
 .quick-plan-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border-top:1px solid var(--line)}
 .quick-plan-text{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
 .quick-plan-text strong{font-size:15px}
