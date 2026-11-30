@@ -70,12 +70,29 @@ export default {
   const stillQueued=await get('/scheduled-test','GET');
   if(stillQueued.status!=='queued'||stillQueued.alarmAt!==diagnosticAlarm.due)
    throw Error('Normal reminder disturbed the diagnostic alarm.');
+  // A provider 410 is not a sent mark. Require a fresh address, then recover this
+  // still-valid real meal alarm through an autonomous SQLite alarm. Never expose the address/fingerprint.
+  const expiredJob={...realJob,endpoint:realEndpoint+'-expired',due:Date.now()+500};
+  expiredJob.until=expiredJob.due+30000;
+  if((await get('','PUT',expiredJob)).status!=='queued')throw Error('Could not queue the expiry fixture.');
+  await scheduler.wait(1500);
+  const rejected=await get('','PUT',expiredJob);
+  if(rejected.status!=='renew-subscription'||rejected.last?.httpStatus!==410||/endpoint|fingerprint/.test(JSON.stringify(rejected)))
+   throw Error('Expected an endpoint-free expiry report '+JSON.stringify(rejected));
+  const replacement={...expiredJob,endpoint:realEndpoint+'-fresh'};
+  if((await get('','PUT',replacement)).status!=='queued')throw Error('A real 410 consumed the meal alert.');
+  // A stale tab must not cancel the recovered job.
+  if((await get('','PUT',expiredJob)).status!=='renew-subscription')throw Error('Old address was accepted again.');
+  await scheduler.wait(1000);
+  const recovered=await get('','PUT',replacement);
+  if(recovered.status!=='accepted'||recovered.last?.httpStatus!==201||recovered.due!==expiredJob.due)
+   throw Error('The replacement did not complete the original schedule: '+JSON.stringify(recovered));
   await scheduler.wait(Math.max(0,diagnosticAlarm.due-Date.now()+2000));
   const after=await get('/scheduled-test','GET');
   if(after.status!=='idle'||after.last?.status!=='accepted'||after.last?.httpStatus!==201||after.last.at<diagnosticAlarm.due)
    throw Error('Expected diagnostic alarm to run autonomously; got '+JSON.stringify(after));
   const acceptedAgain=await get('','PUT',realJob);
-  if(acceptedAgain.status!=='accepted'||acceptedAgain.last?.at!==acceptedNormal.last?.at)
+  if(acceptedAgain.status!=='accepted'||acceptedAgain.due!==realDue||acceptedAgain.last?.at!==recovered.last?.at)
    throw Error('Scheduling or checking a diagnostic changed regular reminder history.');
   const nextDue=Date.now()+3600000;
   await get('','PUT',{endpoint:realEndpoint,keys:testKeys,due:nextDue,until:nextDue+30000});

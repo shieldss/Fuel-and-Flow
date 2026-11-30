@@ -220,3 +220,120 @@ test('Sync renews a vanished native subscription after successful instant test, 
  }
 });
 function tDate(){return new Date(2026,10,27,12);}
+
+test('ordinary due sync repairs a still-listed provider-410 subscription; original eligible window and dedup survive',async(t)=>{
+ t.mock.timers.enable({apis:['Date'],now:+new Date(2026,10,27,14,58)});
+ const client=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveBits']);
+ const keys={p256dh:Buffer.from(await crypto.subtle.exportKey('raw',client.publicKey)).toString('base64url'),auth:Buffer.alloc(16,1).toString('base64url')};
+ const prefs={enabled:true,url:'https://relay.repair.workers.dev',id:'d'.repeat(32),key:env.PAIRING_KEY};
+ const fresh=endpoint+'-fresh', store=new Map([[PUSH_KEY,JSON.stringify(prefs)]]), state=day(['11:00']);
+ const snapshot=structuredClone(state);
+ const records=new Map(),putBodies=[],provider=[];
+ let next=null,renewals=0,unsubscribes=0;
+ let browserSub={endpoint,toJSON:()=>({endpoint,keys}),unsubscribe:async()=>{unsubscribes++;browserSub=null;return true;}};
+ const storage={get:async k=>records.get(k),put:async(k,v)=>records.set(k,v),delete:async k=>records.delete(k),
+  getAlarm:async()=>next,setAlarm:async due=>{next=due;},deleteAlarm:async()=>{next=null;}};
+ const actor=new GapReminder({storage},env);
+ const relayEnv={...env,REMINDERS:{idFromName:id=>id,get:()=>({fetch:(url,options)=>actor.fetch(new Request(url,options))})}};
+ const browserGlobals=Object.fromEntries(['navigator','Notification','PushManager','isSecureContext','location','localStorage','fetch']
+  .map(k=>[k,Object.getOwnPropertyDescriptor(globalThis,k)]));
+ const set=(key,value)=>Object.defineProperty(globalThis,key,{value,configurable:true,writable:true});
+ const reg={active:{},scope:'https://shieldss.github.io/Fuel-and-Flow/',
+  pushManager:{getSubscription:async()=>browserSub,subscribe:async()=>{
+   renewals++;return browserSub={endpoint:fresh,toJSON:()=>({endpoint:fresh,keys})};
+  }}};
+ set('navigator',{onLine:true,serviceWorker:{getRegistration:async()=>reg}});
+ set('Notification',{permission:'granted',requestPermission(){throw Error('Unexpected permission prompt');}});
+ set('PushManager',class {});set('isSecureContext',true);set('location',{href:reg.scope});
+ set('localStorage',{getItem:key=>store.get(key),setItem:(key,value)=>store.set(key,value)});
+ set('fetch',async(url,options)=>{
+  if(url instanceof Request){
+   provider.push(url.url);return new Response(null,{status:url.url===endpoint?410:201});
+  }
+  if(options.method==='PUT')putBodies.push(JSON.parse(options.body));
+  const req=new Request(url,{...options,headers:{...options.headers,Origin:env.APP_ORIGIN}});
+  return worker.fetch(req,relayEnv);
+ });
+ try{
+  const scheduled=await reconcilePush(()=>state);
+  assert.equal(scheduled.server.status,'queued');
+  const originalWindow=scheduled.gap;
+  t.mock.timers.setTime(originalWindow.due+1000);
+  await actor.alarm();
+  assert.deepEqual(provider,[endpoint]);assert.equal(records.has('sent'),false);
+  assert.equal(await reg.pushManager.getSubscription(),browserSub);
+  const rescued=await reconcilePush(()=>state);
+  assert.equal(renewals,1);assert.equal(unsubscribes,1);
+  assert.deepEqual(putBodies.slice(-2).map(p=>({endpoint:p.endpoint,due:p.due,until:p.until})),
+   [{endpoint,...originalWindow},{endpoint:fresh,...originalWindow}]);
+  assert.match(describeReminderSync(rescued),/Browser subscription restored.*queued/);
+  assert.doesNotMatch(describeReminderSync(rescued),/Turn notifications off/);
+  assert.doesNotMatch(JSON.stringify(rescued.server),/fingerprint|fcm.googleapis.com/);
+  await actor.alarm();
+  assert.deepEqual(provider,[endpoint,fresh]);
+  const dedup=await reconcilePush(()=>state,{force:true});
+  assert.equal(dedup.server.status,'accepted');
+  assert.deepEqual(provider,[endpoint,fresh]);
+  assert.deepEqual(readPushPreferences(),{...prefs,publicKey:env.VAPID_PUBLIC_KEY});
+  assert.deepEqual(state,snapshot);
+ }finally{
+  for(const [k,d] of Object.entries(browserGlobals)){if(d)Object.defineProperty(globalThis,k,d);else delete globalThis[k];}
+ }
+});
+
+test('second 410 cannot requeue the same window; a new meal and normal quiet hour/cancel still apply',async(t)=>{
+ t.mock.timers.enable({apis:['Date'],now:+tDate()});
+ const records=new Map();
+ let next=null,sends=0;
+ const storage={get:async k=>records.get(k),put:async(k,v)=>records.set(k,v),delete:async k=>records.delete(k),
+  getAlarm:async()=>next,setAlarm:async due=>{next=due;},deleteAlarm:async()=>{next=null;}};
+ const actor=new GapReminder({storage},env),actual=globalThis.fetch;
+ globalThis.fetch=async()=>{sends++;return new Response(null,{status:410});};
+ const put=async job=>(await actor.fetch(new Request('https://internal/schedule',{method:'PUT',body:JSON.stringify(job)}))).json();
+ const a=endpoint,b=endpoint+'-fresh',c=endpoint+'-next';
+ const due=Date.now()-1000,until=Date.now()+20000;
+ const job={due,until};
+ try{
+  assert.equal((await put({...job,endpoint:a})).status,'queued');
+  await actor.alarm();
+  assert.equal((await put({...job,endpoint:a})).status,'renew-subscription');
+  assert.equal((await put({...job,endpoint:b})).status,'queued');
+  // A stale browser reading the failure does not remove a replacement pending job.
+  assert.equal((await put({...job,endpoint:a})).status,'renew-subscription');
+  assert.equal(records.get('job').endpoint,b);
+  await actor.alarm();
+  assert.equal((await put({...job,endpoint:c})).status,'recovery-exhausted');
+  assert.equal(sends,2);assert.equal(records.has('sent'),false);assert.equal(next,null);
+  t.mock.timers.setTime(until+1);
+  assert.equal((await put({...job,endpoint:c})).status,'expired');
+  const quiet=await put({endpoint:c,due:null,until:null});
+  assert.equal(quiet.status,'idle');assert.equal(records.has('job'),false);
+  const later=Date.now()+60000;
+  assert.equal((await put({endpoint:c,due:later,until:later+60000})).status,'queued');
+ }finally{globalThis.fetch=actual;}
+});
+
+test('instant 410 offers Sync recovery without modifying the real alarm or delivery history',async()=>{
+ const records=new Map();
+ let next=null;
+ const storage={get:async k=>records.get(k),put:async(k,v)=>records.set(k,v),delete:async k=>records.delete(k),
+  getAlarm:async()=>next,setAlarm:async due=>{next=due;},deleteAlarm:async()=>{next=null;}};
+ const actor=new GapReminder({storage},env),originalFetch=globalThis.fetch;
+ const client=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveBits']);
+ const keys={p256dh:Buffer.from(await crypto.subtle.exportKey('raw',client.publicKey)).toString('base64url'),auth:Buffer.alloc(16,1).toString('base64url')};
+ const due=Date.now()+60000,until=due+60000,job={endpoint,keys,due,until};
+ const call=(route,method,data)=>actor.fetch(new Request('https://internal/'+route,{method,body:JSON.stringify(data)}));
+ globalThis.fetch=async()=>new Response(null,{status:410});
+ try{
+  await call('schedule','PUT',job);
+  const prior=structuredClone(records.get('job'));
+  const instant=await call('test','POST',{endpoint,keys});
+  assert.equal(instant.status,409);assert.match((await instant.json()).error,/Tap Sync now/);
+  assert.deepEqual(records.get('job'),prior);assert.equal(next,due);assert.equal(records.has('last'),false);
+  assert.equal((await (await call('schedule','PUT',job)).json()).status,'renew-subscription');
+  const replacement={...job,endpoint:endpoint+'-new'};
+  assert.equal((await (await call('schedule','PUT',replacement)).json()).status,'queued');
+  assert.equal(next,due);
+  assert.equal(records.get('job').recoveryAttempt,undefined);
+ }finally{globalThis.fetch=originalFetch;}
+});

@@ -382,3 +382,7 @@ Notifications shows the device time zone and the Worker-confirmed alarm instead 
 ## v2.24.14 — Planned totals on Today
 
 Today → Overview shows the selected day’s planned calories, protein, carbs, and fat beneath the Planned meals title. Totals exclude skipped meals, retain meals already logged, and are separate from Logged so far and daily goals. Today’s copied feedback prompt includes the same plan totals.
+
+## v2.24.15 — Recover provider-expired push subscriptions
+
+An online reopen, resume or Sync now can repair a browser push subscription rejected by the provider and retry a still-eligible meal-gap alert without resetting app data. The existing ten-minute recovery window and quiet hours are unchanged. Requires the updated Fuel & Flow Worker; keep the same keys.

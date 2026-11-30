@@ -41,7 +41,7 @@ export function describePushStatus(value,label='Meal-gap alert'){
  const lastTime=Number.isSafeInteger(last?.at)?formatPushTime(last.at):'the scheduled time';
  const result=last?.status==='accepted'?'was accepted by the push provider (not proof it displayed on this device)':
   last?.status==='expired'?'expired before a send could finish':
-  last?.status==='subscription-expired'?'could not be sent because the browser subscription has expired. Turn notifications off and back on':
+  last?.status==='subscription-expired'?'was rejected because the subscription used for that attempt had expired':
   last?.status==='prepare-error'?'could not be prepared by the Worker':
   last?.status==='network-error'?'could not reach the push provider':
   last?.status==='provider-error'?'was rejected by the provider (HTTP '+last.httpStatus+')':
@@ -51,6 +51,8 @@ export function describePushStatus(value,label='Meal-gap alert'){
  if(status==='sending')return label+' is being sent now.';
  if(status==='accepted')return label+' for '+time+' was already accepted by the provider.';
  if(status==='expired')return label+' for '+time+' has expired.'+previous;
+ if(status==='recovery-exhausted')return label+' already had one recovery attempt. The next eligible meal can schedule a new alert.'+previous;
+ if(status==='renew-subscription')return 'The browser push subscription needs to be renewed. Tap Sync now.';
  if(status==='not-armed')return label+' was not armed. Tap Sync now to retry.'+previous;
  return previous.trim();
 }
@@ -115,10 +117,23 @@ async function activeSubscription(reg,p,config=null){
  try{sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:decodePublicKey(publicKey)});}
  catch(e){
   sub=await reg.pushManager.getSubscription();
-  if(!sub)throw Error('This browser did not renew its push subscription. Reload Fuel & Flow online and tap Sync now. If it still fails, turn notifications off and back on.');
+  if(!sub)throw Error('This browser did not renew its push subscription. Confirm notification permission, reopen Fuel & Flow online, and tap Sync now.');
  }
  rememberPublicKey(p,publicKey);
  return {sub,renewed:true};
+}
+async function replaceRejectedSubscription(reg,p,endpoint){
+ const config=await (await request(p,'/v1/config','GET')).json();
+ if(config.subscriptionRecovery!==true)throw Error('Update your Fuel & Flow Worker to renew this browser’s expired subscription.');
+ decodePublicKey(config.publicKey);
+ const prefs=readPushPreferences();
+ if(!prefs.enabled||prefs.id!==p.id||prefs.url!==p.url||prefs.key!==p.key||Notification.permission!=='granted')
+  throw Error('Notification settings changed. Tap Sync now again.');
+ const current=await reg.pushManager.getSubscription();
+ if(current?.endpoint===endpoint)await current.unsubscribe();
+ const {sub}=await activeSubscription(reg,p,config);
+ if(sub.endpoint===endpoint)throw Error('This browser kept its expired push subscription. Reload online and tap Sync now.');
+ return sub;
 }
 let tail=Promise.resolve(), lastOK='', lastError='', lastSync=null, observer=()=>{};
 const serial=fn=>{const task=tail.then(fn);tail=task.catch(()=>{});return task;};
@@ -154,12 +169,24 @@ export function reconcilePush(getState,{force=false}={}){
    }
    if(Notification.permission!=='granted')throw Error('Allow notifications for Fuel & Flow in your browser, then tap Sync now.');
    const reg=await appRegistration();
-   const {sub,renewed}=await activeSubscription(reg,p);
-   const details=mealGapDetails(getState()),body=scheduleBody(sub,details.gap);
-   const sig=JSON.stringify([p.id,p.url,body]);
-   if(!force&&!renewed&&!lastError&&lastOK===sig){lastSync={...lastSync,...details};return lastSync;}
-   lastSync={...(await putSchedule(p,sub,details)),renewed};
-   if(lastSync.server?.status!=='not-armed')lastOK=sig;
+   let {sub,renewed}=await activeSubscription(reg,p);
+   let details=mealGapDetails(getState()),body=scheduleBody(sub,details.gap);
+   let sig=JSON.stringify([p.id,p.url,body]);
+   // Once due, check the Worker again while the short recovery window is open.
+   const checkDue=details.gap&&Date.now()>=details.gap.due&&lastSync?.server?.status!=='accepted'&&
+    lastSync?.server?.status!=='recovery-exhausted'&&Date.now()-(lastSync?.syncedAt||0)>=45000;
+   if(!force&&!renewed&&!lastError&&!checkDue&&lastOK===sig){lastSync={...lastSync,...details};return lastSync;}
+   let result=await putSchedule(p,sub,details);
+   if(result.server?.status==='renew-subscription'){
+    sub=await replaceRejectedSubscription(reg,p,sub.endpoint);
+    renewed=true;
+    // A meal, completion, cutoff or the clock might have changed during renewal.
+    details=mealGapDetails(getState());body=scheduleBody(sub,details.gap);
+    sig=JSON.stringify([p.id,p.url,body]);
+    result=await putSchedule(p,sub,details);
+   }
+   lastSync={...result,renewed};
+   if(!['not-armed','renew-subscription'].includes(lastSync.server?.status))lastOK=sig;
    setError('');return lastSync;
   }catch(err){setError(navigator.onLine===false?'Not synced while offline. Reopen Fuel & Flow online to update the reminder.':err.message);}
  });
