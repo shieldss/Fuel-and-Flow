@@ -39,3 +39,6 @@ For development, run this from the repository root to exercise encrypted Web Pus
 ```sh
 node push-worker/runtime-tests/run.mjs
 ```
+
+## Recovering an expired browser subscription
+When the push provider rejects a scheduled meal alert with 404/410, an online open, return to the app, or **Sync now** replaces that specific expired browser subscription. It does not reset the app, pairing or food log. The original gap may run on the fresh subscription once, only before its original ten-minute deadline and 10 PM cutoff. If that window has passed, only future eligible gaps can notify. A historical failure in Settings describes the old attempt, not the current subscription. The relay retains a temporary one-way fingerprint for expiry matching, never sends it back to the browser, and only uses meal-gap timestamps already required for scheduling. Both apps' reminder Workers remain separate; deploy this update to the existing Fuel & Flow Worker, preserving keys.

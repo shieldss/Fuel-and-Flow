@@ -6,6 +6,7 @@ const TEST_LIFETIME=5*60000;
 const TOPICS={test:'fuel-and-flow-test','scheduled-test':'fuel-flow-scheduled-test','meal-gap':'fuel-and-flow-gap'};
 const b64=bytes=>btoa(String.fromCharCode(...new Uint8Array(bytes))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
 const jwtPart=v=>b64(enc.encode(JSON.stringify(v)));
+const endpointFingerprint=async endpoint=>b64(await crypto.subtle.digest('SHA-256',enc.encode(endpoint)));
 
 function authorized(request,secret){
  if(!/^[a-f0-9]{64}$/.test(secret||''))return false;
@@ -78,7 +79,7 @@ export default {
   if(request.method==='OPTIONS')return reply(204);
   if(!authorized(request,env.PAIRING_KEY))return reply(401,{error:'Check the pairing key.'});
   if(!/^[A-Za-z0-9_-]{87}$/.test(env.VAPID_PUBLIC_KEY||'')||!env.VAPID_PRIVATE_JWK||!/^mailto:[^\s@]+@[^\s@]+$/.test(env.VAPID_SUBJECT||''))return reply(503,{error:'The reminder service is not fully configured.'});
-  if(path==='/v1/config'&&request.method==='GET')return reply(200,{publicKey:env.VAPID_PUBLIC_KEY,testPush:true,scheduledTest:true});
+  if(path==='/v1/config'&&request.method==='GET')return reply(200,{publicKey:env.VAPID_PUBLIC_KEY,testPush:true,scheduledTest:true,subscriptionRecovery:true});
   const match=/^\/v1\/device\/([0-9a-f]{32})(\/scheduled-test)?$/.exec(path);
   if(!match)return reply(404);
   const diagnostic=Boolean(match[2]);
@@ -155,21 +156,40 @@ export class GapReminder{
    try{
     const result=await fetch(req,{signal:AbortSignal.timeout(8000)});
     if(result.ok)return response(204);
-    if(result.status===404||result.status===410)return response(409,{error:'The browser subscription has expired. Turn notifications off and back on, then try again.'});
+    if(result.status===404||result.status===410){
+     await this.storage.put('rejectedTestEndpoint',{fingerprint:await endpointFingerprint(endpoint),expires:now+24*3600000});
+     return response(409,{error:'The browser subscription has expired. Tap Sync now to renew it, then try the test again.'});
+    }
     return response(502,{error:'The push provider rejected the test (HTTP '+result.status+').'});
    }catch{return response(502,{error:'Could not reach the push provider. Try again in 30 seconds.'});}
   }
-  const job=await request.json();
-  const old=await this.storage.get('job'), sent=await this.storage.get('sent');
-  if(job.due===null||sent?.[String(job.due)]>Date.now()){
-   await this.storage.deleteAlarm();await this.storage.delete('job');
+  const job=await request.json(),now=Date.now();
+  const expiryKeys=['rejectedMealEndpoint','rejectedTestEndpoint'];
+  const [rejected,rejectedTest]=await Promise.all(expiryKeys.map(key=>this.storage.get(key)));
+  const marks=[rejected,rejectedTest];
+  await Promise.all(marks.flatMap((mark,i)=>mark?.expires<=now?[this.storage.delete(expiryKeys[i])]:[]));
+  const expiryMarks=marks.filter(mark=>mark?.expires>now);
+  const fingerprint=expiryMarks.length?await endpointFingerprint(job.endpoint):null;
+  const rejectedHere=expiryMarks.some(mark=>mark.fingerprint===fingerprint);
+  const [old,sent,blocked]=await Promise.all(['job','sent','rejectedMealRetries'].map(key=>this.storage.get(key)));
+  const clear=async()=>{await this.storage.deleteAlarm();await this.storage.delete('job');};
+  // A 404/410 is not a delivery. Do not retry the rejected address. A fresh
+  // subscription can still pick up the original meal alarm before its deadline.
+  if(rejectedHere){
+   // A stale tab must not cancel work already assigned to the fresh subscription.
+   if(old?.endpoint===job.endpoint)await clear();
+   return response(200,{...(await this.status()),status:'renew-subscription'});
+  }
+  if(job.due===null||sent?.[String(job.due)]>now){
+   await clear();
    const current=await this.status();
    return response(200,job.due===null?current:{...current,status:'accepted',due:job.due});
   }
-  if(job.until<=Date.now()){
-   await this.storage.deleteAlarm();await this.storage.delete('job');
-   return response(200,{status:'expired',due:job.due,last:(await this.storage.get('last'))??null});
+  if(job.until<=now||blocked?.[String(job.due)]>now){
+   await clear();
+   return response(200,{status:job.until<=now?'expired':'recovery-exhausted',due:job.due,last:(await this.storage.get('last'))??null});
   }
+  if(rejected?.due===job.due&&rejected.until>now)job.recoveryAttempt=true;
   if(old?.endpoint===job.endpoint&&old.due===job.due&&old.until===job.until&&old.keys?.auth===job.keys?.auth&&old.keys?.p256dh===job.keys?.p256dh){
    const current=await this.status();
    if(current.status!=='not-armed')return response(200,current);
@@ -212,6 +232,17 @@ export class GapReminder{
    if((result.status===429||result.status>=500)&&!(info.retryCount>=6)){
     await this.storage.put('last',{status:'retrying',due:job.due,at:now,httpStatus:result.status});
     throw Error('Push temporarily unavailable.');
+   }
+   if([404,410].includes(result.status)&&job.kind!=='scheduled-test'){
+    const fingerprint=await endpointFingerprint(job.endpoint);
+    if(!await this.isCurrent(job))return;
+    await this.storage.put('rejectedMealEndpoint',{fingerprint,due:job.due,until:job.until,expires:now+24*3600000});
+    if(job.recoveryAttempt){
+     const previous=await this.storage.get('rejectedMealRetries')||{};
+     const recent=Object.fromEntries(Object.entries(previous).filter(([,until])=>until>now));
+     recent[job.due]=job.until;
+     await this.storage.put('rejectedMealRetries',recent);
+    }
    }
    return await this.finish(job,[404,410].includes(result.status)?'subscription-expired':'provider-error',now,result.status);
   }finally{this.inFlight=null;}
