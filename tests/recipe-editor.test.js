@@ -12,6 +12,8 @@ await import('../app.js');
 test('recipe editor searches repeatedly, adds ingredients, edits quantity, removes, saves and reopens calculated nutrition',async()=>{
  await click({action:'nav',view:'foods',panel:'recipes'});await click({action:'new-recipe'});const before=saved();
  assert.match(get('#modal').innerHTML,/<form id="recipe-form" novalidate>/);
+ assert.match(get('#modal').innerHTML,/id="recipe-scan-barcode"/);
+ assert.equal(typeof get('#recipe-scan-barcode').onclick,'function');
  get('#recipe-form').values={name:'Search batch',servings:'2',time:'08:30',notes:'Cook ahead'};get('#recipe-yield').value='2';
  get('#food-provider').value='off';get('#food-query').value='recipe foods';
  for(let i=0;i<2;i++){

@@ -431,7 +431,7 @@ test('one tap opens barcode mode for the selected day and keeps typed lookup ava
   assert.equal(cameraCalls,0);
   await click({action:'quick-barcode'});await new Promise(resolve=>setImmediate(resolve));
   assert.equal(cameraCalls,1);
-  assert.match(element('#modal').innerHTML,/<details class="barcode-controls" open>/);
+  assert.match(element('#modal').innerHTML,/<details id="barcode-controls" class="barcode-controls" open>/);
   assert.match(element('#modal').innerHTML,/name="date"[^>]+value="2026-12-03"/);
   assert.equal(element('#meal-search-source').hidden,false);
   assert.match(element('#food-lookup-status').textContent,/Camera permission was declined/);
@@ -442,4 +442,31 @@ test('one tap opens barcode mode for the selected day and keeps typed lookup ava
   if(barcodePrior)Object.defineProperty(globalThis,'BarcodeDetector',barcodePrior);else delete globalThis.BarcodeDetector;
   if(mediaPrior)Object.defineProperty(navigator,'mediaDevices',mediaPrior);else delete navigator.mediaDevices;
  }
+});
+
+test('barcode shortcuts are visible across Foods, Plan and Food log and keep entry context',async()=>{
+ const date='2026-12-04',before=structuredClone(storage());
+ await click({action:'open-day',date});
+ for(const panel of ['usual','saved','recipes']){
+  await click({action:'nav',view:'foods',panel});
+  assert.match(element('#app').innerHTML,/data-action="quick-barcode" data-destination="plan"/);
+ }
+ await click({action:'nav',view:'plan',panel:'meals'});
+ await click({action:'plan-day',date});
+ assert.match(element('#app').innerHTML,/data-action="quick-barcode" data-destination="plan"/);
+ await click({action:'quick-barcode',destination:'plan'});
+ assert.match(element('#modal').innerHTML,/name="date"[^>]+value="2026-12-04"/);
+ element('#modal').close();
+ await click({action:'nav',view:'today',panel:'food'});
+ assert.match(element('#app').innerHTML,/data-action="quick-barcode" data-destination="actual"/);
+ await click({action:'quick-barcode',destination:'actual'});
+ assert.match(element('#modal').innerHTML,/<option value="actual" selected>/);
+ element('#modal').close();
+ await click({action:'quick-food-dialog',destination:'actual'});
+ assert.match(element('#modal').innerHTML,/data-quick-entry="barcode"/);
+ element('#modal').close();
+ await click({action:'add-meal'});
+ assert.match(element('#modal').innerHTML,/id="meal-scan-barcode"/);
+ element('#modal').close();
+ assert.deepEqual(storage(),before);
 });

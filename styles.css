@@ -247,3 +247,8 @@
 .quick-plan-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end}
 .quick-plan-actions .btn{min-height:44px}
 @media(max-width:480px){.quick-plan .card-head{display:flex;flex-wrap:wrap;row-gap:6px}.quick-plan-actions{justify-content:flex-start}}
+
+.barcode-shortcut{min-height:44px;white-space:nowrap}
+.barcode-action-row{margin:8px 0 12px}
+#meal-scan-barcode{display:inline-flex;align-items:center;gap:6px}
+#meal-scan-barcode svg{width:17px;height:17px}
