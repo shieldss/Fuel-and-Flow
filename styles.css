@@ -243,3 +243,7 @@
 .quick-plan .quick-plan-row{border:0}
 
 .checkin-add-trigger svg{width:25px;height:25px;stroke-width:2}
+
+.quick-plan-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end}
+.quick-plan-actions .btn{min-height:44px}
+@media(max-width:480px){.quick-plan .card-head{display:flex;flex-wrap:wrap;row-gap:6px}.quick-plan-actions{justify-content:flex-start}}

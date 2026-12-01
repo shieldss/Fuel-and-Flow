@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {dateKey,nextWeek,range,addDays} from '../core.js';
-class Element {constructor(){this.innerHTML='';this.value='';this.style={};this.dataset={};this.listeners={};this.textContent='';this.attributes={};this.classList={toggle(){}};}addEventListener(event,fn){this.listeners[event]=fn;}querySelectorAll(selector){if(!/^\[data-(?:(?:edit|delete)-usual|meal-mode|training-day|import-step|gap-meal)\]$/.test(selector))return [];const key=selector.slice(1,-1);this.rows??=new Map();return [...this.innerHTML.matchAll(new RegExp(key+'="([^"]+)"','g'))].map(m=>{const id=key+'-'+m[1];if(!this.rows.has(id))this.rows.set(id,new Element());const row=this.rows.get(id);const attr=key.slice(5).replace(/-([a-z])/g,(_,c)=>c.toUpperCase());row.dataset[attr]=m[1];return row;});}setAttribute(key,value){this.attributes[key]=value;}querySelector(){return new Element();}showModal(){this.open=true;}close(){this.open=false;}focus(){}select(){}click(){} append(el){this.lastChild=el;}}
+class Element {constructor(){this.innerHTML='';this.value='';this.style={};this.dataset={};this.listeners={};this.textContent='';this.attributes={};this.classList={toggle(){}};}addEventListener(event,fn){this.listeners[event]=fn;}querySelectorAll(selector){if(!/^\[data-(?:(?:edit|delete)-usual|meal-mode|training-day|import-step|gap-meal)\]$/.test(selector))return [];const key=selector.slice(1,-1);this.rows??=new Map();return [...this.innerHTML.matchAll(new RegExp(key+'="([^"]+)"','g'))].map(m=>{const id=key+'-'+m[1];if(!this.rows.has(id))this.rows.set(id,new Element());const row=this.rows.get(id);const attr=key.slice(5).replace(/-([a-z])/g,(_,c)=>c.toUpperCase());row.dataset[attr]=m[1];return row;});}setAttribute(key,value){this.attributes[key]=value;}get isConnected(){return true;}querySelector(selector){return document.querySelector(selector);}showModal(){this.open=true;}close(){this.open=false;}focus(){}select(){}click(){} append(el){this.lastChild=el;}}
 const elems=new Map();global.document={body:{classList:{toggle(){}}},querySelector:s=>{if(!elems.has(s))elems.set(s,new Element());const el=elems.get(s);if(s==='#meal-form')el.innerHTML=elems.get('#modal')?.innerHTML||'';return el;},createElement:()=>new Element()};
 const memory=new Map();global.localStorage={getItem:k=>memory.get(k),setItem:(k,v)=>memory.set(k,v)};
 global.window={addEventListener(){},scrollTo(){}};global.matchMedia=()=>({matches:false,addEventListener(){}});global.FormData=class {constructor(form){this.items=Object.entries(form.values||{});}[Symbol.iterator](){return this.items[Symbol.iterator]();}get(k){return this.getAll(k)[0]??null;}getAll(k){return this.items.filter(([key])=>key===k).flatMap(([,v])=>Array.isArray(v)?v:[v]);} };
@@ -375,7 +375,7 @@ test('Overview keeps Add food in Planned meals without the Open plan or Check in
  const date='2026-11-22';
  await click({action:'open-day',date});await click({action:'nav',view:'today',panel:'overview'});
  const html=element('#app').innerHTML;
- assert.match(html,/<section class="card quick-plan"><div class="card-head">[\s\S]*?<button[^>]*data-action="quick-food-dialog" data-destination="plan"[^>]*>[\s\S]*?Add food<\/button><\/div>/);
+ assert.match(html,/<section class="card quick-plan"><div class="card-head">[\s\S]*?<button[^>]*data-action="quick-food-dialog" data-destination="plan"[^>]*>[\s\S]*?Add food<\/button><button[^>]*data-action="quick-barcode"[^>]*>[\s\S]*?Scan barcode<\/button><\/div><\/div>/);
  assert.doesNotMatch(html,/quick-today-actions|show-today-plan|>Open plan<|>Check in<\/button>/);
  assert.match(html,/>Check-in<\/button>/);
  await click({action:'quick-food-dialog',destination:'plan'});
@@ -404,7 +404,7 @@ test('Overview shows the selected day’s full non-skipped plan totals below the
  const html=()=>element('#app').innerHTML;
  const summary=()=>html().match(/<dl class="quick-plan-totals"[^>]*>[\s\S]*?<\/dl>/)?.[0]||'';
  await click({action:'open-day',date});await click({action:'nav',view:'today',panel:'overview'});
- assert.match(html(),/Planned meals<\/span><\/h2>[\s\S]*?Add food<\/button><\/div><dl class="quick-plan-totals"/);
+ assert.match(html(),/Planned meals<\/span><\/h2>[\s\S]*?Add food<\/button><button[^>]*data-action="quick-barcode"[^>]*>[\s\S]*?Scan barcode<\/button><\/div><\/div><dl class="quick-plan-totals"/);
  for(const [label,value,unit] of [['Calories','845.5','kcal'],['Protein','53','g'],['Carbs','90','g'],['Fat','30','g']]){
   assert.ok(summary().includes('<dt>'+label+'</dt><dd>'+value+' <small>'+unit+'</small>'),label);
  }
@@ -415,4 +415,31 @@ test('Overview shows the selected day’s full non-skipped plan totals below the
  await click({action:'next-day'});assert.match(summary(),/<dd>222 <small>kcal/);
  await click({action:'next-day'});assert.equal(summary(),'');assert.match(html(),/Skipped/);
  await click({action:'next-day'});assert.equal(summary(),'');assert.match(html(),/No meals planned for this date/);
+});
+
+test('one tap opens barcode mode for the selected day and keeps typed lookup available if permission is denied',async()=>{
+ const date='2026-12-03',before=structuredClone(storage());let cameraCalls=0;
+ const barcodePrior=Object.getOwnPropertyDescriptor(globalThis,'BarcodeDetector');
+ const mediaPrior=Object.getOwnPropertyDescriptor(navigator,'mediaDevices');
+ globalThis.BarcodeDetector=class{static async getSupportedFormats(){return ['ean_13'];}};
+ Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:{async getUserMedia(options){
+  cameraCalls++;assert.equal(options.video.facingMode.ideal,'environment');assert.equal(options.audio,false);
+  throw new DOMException('Blocked','NotAllowedError');
+ }}});
+ try{
+  await click({action:'open-day',date});await click({action:'nav',view:'today',panel:'overview'});
+  assert.equal(cameraCalls,0);
+  await click({action:'quick-barcode'});await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(cameraCalls,1);
+  assert.match(element('#modal').innerHTML,/<details class="barcode-controls" open>/);
+  assert.match(element('#modal').innerHTML,/name="date"[^>]+value="2026-12-03"/);
+  assert.equal(element('#meal-search-source').hidden,false);
+  assert.match(element('#food-lookup-status').textContent,/Camera permission was declined/);
+  assert.equal(typeof element('#lookup-barcode').onclick,'function');
+  assert.deepEqual(storage(),before);
+ }finally{
+  element('#modal').close();
+  if(barcodePrior)Object.defineProperty(globalThis,'BarcodeDetector',barcodePrior);else delete globalThis.BarcodeDetector;
+  if(mediaPrior)Object.defineProperty(navigator,'mediaDevices',mediaPrior);else delete navigator.mediaDevices;
+ }
 });
