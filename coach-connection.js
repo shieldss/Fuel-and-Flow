@@ -12,14 +12,18 @@ export function readConnection(storage=localStorage){
 }
 export function saveConnection(connection,storage=localStorage){storage.setItem(KEY,JSON.stringify(normalizeConnection(connection)));}
 export function forgetConnection(storage=localStorage){storage.removeItem(KEY);}
-export async function coachRequest(connection,method,body,send=fetch){
+export async function coachRequest(connection,method,body,send=fetch,path='/device'){
+  if(!['/device','/device/review'].includes(path))throw Error('Unknown connection action.');
   const {url,token}=normalizeConnection(connection);
   let res;
-  try{res=await send(url+'/device',{method,headers:{Authorization:'Bearer '+token,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{}),redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',signal:AbortSignal.timeout(12000)});}
+  try{res=await send(url+path,{method,headers:{Authorization:'Bearer '+token,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{}),redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',signal:AbortSignal.timeout(12000)});}
   catch{throw Error('Could not reach your private connection. Your local logs are unchanged.');}
+  if(res.status===404&&path==='/device/review')throw Error('Update your Fuel & Flow coach Worker to turn on connected reviews.');
   if(res.status===401)throw Error('Device key not accepted.');
   if(!res.ok)throw Error('The connection could not complete the request. Your local logs are unchanged.');
   const json=await res.json();
   if(json.service!=='fuel-and-flow-coach-v1')throw Error('This is not a Fuel & Flow connection.');
   return json;
 }
+
+export const coachReviewRequest=(connection,method,body,send=fetch)=>coachRequest(connection,method,body,send,'/device/review');

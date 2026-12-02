@@ -1,6 +1,6 @@
 # Private Connected ChatGPT for Fuel & Flow
 
-Fuel & Flow remains on GitHub Pages and its diary remains local to the browser. This optional, single-owner Cloudflare Worker holds only the latest prompt you explicitly share and a pending meal-plan draft. Both expire after 24 hours. ChatGPT can read the shared request and stage a draft, but cannot change your food logs or apply a plan. Clear the bridge from **ChatGPT → Manage connection → Clear shared data**. This does not erase data from ChatGPT conversation history.
+Fuel & Flow remains on GitHub Pages and its diary remains local to the browser. This optional, single-owner Cloudflare Worker holds only explicitly shared requests and their pending meal-plan draft or results review (one of each). Each expires after 24 hours. ChatGPT can read the shared request and stage a draft, but cannot change your food logs or apply a plan. Clear the bridge from **ChatGPT → Manage connection → Clear shared data**. This does not erase data from ChatGPT conversation history.
 
 ## Before deployment
 
@@ -47,3 +47,25 @@ npx wrangler deploy --dry-run --config wrangler.example.toml
 ```
 
 The runtime test uses synthetic data and a stub representing ChatGPT’s client metadata. It does not claim a real ChatGPT or Android connection.
+
+## Add daily, weekly and monthly results reviews
+
+From your signed-in Mac, pull the latest app code and redeploy **only the coach Worker**. Reuse your existing local config, KV namespace and keys. Do not redeploy either push Worker.
+
+```sh
+cd ~/fuel-and-flow-push
+git pull --ff-only
+cd coach-bridge
+npm ci
+npx wrangler deploy --secrets-file .dev.vars.coach.json
+```
+
+In **ChatGPT Work on the web**, rescan the existing private Fuel & Flow plugin. Confirm it shows the `get_review_request` and `stage_review_result` tools and the `review.requested` event. In a Work chat with this plugin, ask:
+
+> When my Fuel & Flow plugin sends **review.requested**, use **get_review_request** with the exact event requestId. Analyze only that request and send a short plain-text review back with **stage_review_result**, using the same requestId. Label test samples as fictional. Never edit my diary, meal plans, or settings.
+
+This one-time event task is the trigger that lets a tap in Fuel & Flow start a ChatGPT review. Use only **Try a sample** in **Fuel & Flow → ChatGPT → Review results** until the eligible workspace and hosting arrangement are approved for your data and a sample comes back in the app. Then choose Daily, Weekly (Monday through Sunday), or Monthly, choose a date, and tap **Get ChatGPT review**. The app checks for the response while the screen is open. Closing the page does not cancel the request; reopening the review screen checks again. Nothing is added to your logs or plans. There is no separate OpenAI API or paid fallback.
+
+If the workspace cannot run MCP event tasks or is waiting for approval, a request can still be returned without copying logs: after requesting the review, ask **@Fuel & Flow to read my latest review request and send the result back**. The app waits for the response in the same place. If ChatGPT asks for action approval, follow your workspace policy; one-click use requires the approved event task and permission to return its result. If callback verification is blocked because ChatGPT uses a different origin, verify the exact OpenAI-owned origin first, then set that HTTPS origin in `REVIEW_CALLBACK_ORIGIN` and redeploy. The default is `https://chatgpt.com`; arbitrary URLs and redirects are not supported. Do not copy a callback URL or signing secret into chat. See [OpenAI's MCP Events guide](https://developers.openai.com/plugins/build/mcp-events).
+
+Each review uses period-specific metrics, without profile name, food or exercise titles, or journal notes. A sample uses only synthetic data. The Worker retains one request and its response for up to 24 hours, separate from the existing meal-plan draft. **Clear shared data** removes both, but not ChatGPT history. To pause automatic processing, stop its event task in ChatGPT. Reconnecting OAuth invalidates the previous event subscription.

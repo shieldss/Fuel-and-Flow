@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createHash} from 'node:crypto';
+import {createHash,createHmac} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {Miniflare,convertV4MiniflareOptions} from 'miniflare';
 
@@ -8,14 +8,22 @@ const base='https://fuel-coach.example.workers.dev', mcp=base+'/mcp', app='https
 const client='https://chatgpt.com/oauth/client.json', callback='https://chatgpt.com/connector_platform_oauth_redirect';
 const deviceKey='a'.repeat(64), connectKey='b'.repeat(64);
 test('real Worker runtime: OAuth consent/PKCE, sharing, safe draft staging, retrieval and clearing',async()=>{
+ const webhook='https://chatgpt.com/mcp-events/test', key=Buffer.alloc(32,5), delivered=[];
  execFileSync('node_modules/.bin/esbuild',['worker.js','--bundle','--format=esm','--external:cloudflare:workers','--outfile=dist/test-worker.mjs']);
  const mf=new Miniflare(await convertV4MiniflareOptions({compatibilityDate:'2026-11-29',compatibilityFlags:['global_fetch_strictly_public'],modules:true,scriptPath:'dist/test-worker.mjs',
   bindings:{APP_ORIGIN:app,MCP_RESOURCE:mcp,DEVICE_KEY:deviceKey,CONNECT_KEY:connectKey},kvNamespaces:['OAUTH_KV'],durableObjects:{COACH:{className:'CoachState',useSQLite:true}},
-  outboundService:req=>{assert.equal(req.url,client);return Response.json({client_id:client,client_name:'ChatGPT sample',redirect_uris:[callback],grant_types:['authorization_code','refresh_token'],response_types:['code'],token_endpoint_auth_method:'none'});}
+  outboundService:async req=>{
+   if(req.url===webhook){
+    const body=await req.text(),id=req.headers.get('webhook-id'),at=req.headers.get('webhook-timestamp');
+    assert.equal(req.headers.get('webhook-signature'),'v1,'+createHmac('sha256',key).update(id+'.'+at+'.'+body).digest('base64'));
+    const data=JSON.parse(body);if(data.type==='verification')return Response.json({challenge:data.challenge});
+    delivered.push(data);return new Response(null,{status:202});
+   }
+   assert.equal(req.url,client);return Response.json({client_id:client,client_name:'ChatGPT sample',redirect_uris:[callback],grant_types:['authorization_code','refresh_token'],response_types:['code'],token_endpoint_auth_method:'none'});}
  }));
  try{
   const req=(path,opts)=>mf.dispatchFetch(base+path,opts);
-  const device=(method,body,origin=app,token=deviceKey)=>req('/device',{method,headers:{origin,Authorization:'Bearer '+token,...(body?{'content-type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});
+  const device=(method,body,origin=app,token=deviceKey,path='/device')=>req(path,{method,headers:{origin,Authorization:'Bearer '+token,...(body?{'content-type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});
   assert.equal((await device('GET',null,'https://example.org')).status,403);
   assert.equal((await device('GET',null,app,connectKey)).status,401);
   assert.equal((await req('/mcp',{method:'POST',body:'{}'})).status,401);
@@ -36,13 +44,13 @@ test('real Worker runtime: OAuth consent/PKCE, sharing, safe draft staging, retr
   const tokenParams={grant_type:'authorization_code',code:back.searchParams.get('code'),client_id:client,redirect_uri:callback,code_verifier:verifier,resource:mcp};
   const tokens=await req('/token',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams(tokenParams)});
   const grant=await tokens.json(); assert.equal(tokens.status,200,JSON.stringify(grant));assert.ok(grant.access_token&&grant.refresh_token);
-  async function call(method,params){
+  async function call(method,params,expectError=false){
    const r=await req('/mcp',{method:'POST',headers:{Authorization:'Bearer '+grant.access_token,'content-type':'application/json',accept:'application/json, text/event-stream'},body:JSON.stringify({jsonrpc:'2.0',id:1,method,params})});
-   const response=await r.json();assert.equal(r.status,200,JSON.stringify(response));assert.ok(response.result,JSON.stringify(response));return response.result;
+   const response=await r.json();assert.equal(r.status,200,JSON.stringify(response));assert.ok(expectError?response.error:response.result,JSON.stringify(response));return expectError?response.error:response.result;
   }
   const tool=(name,arguments_)=>call('tools/call',{name,arguments:arguments_});
   assert.equal((await call('initialize',{protocolVersion:'2025-06-18'})).protocolVersion,'2025-06-18');
-  assert.equal((await call('tools/list')).tools.length,2);
+  assert.equal((await call('tools/list')).tools.length,4);
   const weekStart='2026-12-07', plan={schemaVersion:1,weekStart,days:Array.from({length:7},(_,i)=>({date:'2026-12-'+String(7+i).padStart(2,'0'),meals:[{name:'Synthetic sample',time:'09:00',portion:'1 serving',calories:100,protein:10,carbs:10,fat:2}]}))};
   assert.equal((await device('PUT',{kind:'plan',sample:true,weekStart,prompt:'Synthetic only'})).status,200);
   const shared=JSON.parse((await tool('get_shared_request',{})).content[0].text);
@@ -52,7 +60,40 @@ test('real Worker runtime: OAuth consent/PKCE, sharing, safe draft staging, retr
   assert.equal(JSON.parse((await tool('stage_plan_draft',{requestId:shared.requestId,plan})).content[0].text).staged,true);
   const retrieved=await (await device('GET')).json();
   assert.equal(retrieved.sample,true);assert.equal(retrieved.draft.days.length,7);
-  assert.equal((await device('DELETE')).status,200);
+  const review=(method,body)=>device(method,body,app,deviceKey,'/device/review');
+  assert.equal((await device('GET',null,'https://example.org',deviceKey,'/device/review')).status,403);
+  assert.equal((await device('GET',null,app,connectKey,'/device/review')).status,401);
+  const rr={period:'week',date:'2026-12-02',sample:true,prompt:'Synthetic review metrics only'};
+  const first=await (await review('PUT',rr)).json();assert.equal(first.delivery,'manual');
+  assert.equal((await call('events/list',{})).events[0].name,'review.requested');
+  const args={name:'review.requested',arguments:{},delivery:{mode:'webhook',url:webhook,secret:'whsec_'+key.toString('base64')}};
+  assert.equal((await call('events/subscribe',{...args,delivery:{...args.delivery,url:'https://chatgpt.com.evil.test/event'}},true)).code,-32015);
+  const sub=await call('events/subscribe',args);
+  assert.match(sub.id,/^ff-review-/);
+  assert.equal((await call('events/subscribe',args)).id,sub.id);
+  assert.equal((await (await review('GET')).json()).automatic,true);
+  const sent=await (await review('PUT',rr)).json();
+  assert.equal(sent.delivery,'queued');
+  let status;for(let attempt=0;attempt<20;attempt++){
+   status=(await (await review('GET')).json()).review.delivery;
+   if(status==='accepted')break;
+   await new Promise(resolve=>setTimeout(resolve,50));
+  }
+  assert.equal(status,'accepted');assert.equal(delivered.length,1);
+  assert.deepEqual(delivered[0].data,{requestId:sent.requestId,sample:true});
+  assert.equal((await tool('get_review_request',{requestId:first.requestId})).isError,true);
+  const data=JSON.parse((await tool('get_review_request',{requestId:sent.requestId})).content[0].text);
+  assert.equal(data.prompt,rr.prompt);assert.equal(data.from,'2026-11-30');assert.equal(data.to,'2026-12-06');
+  assert.equal((await tool('stage_review_result',{requestId:first.requestId,result:'Wrong'})).isError,true);
+  assert.equal((await tool('stage_review_result',{requestId:sent.requestId,result:' '})).isError,true);
+  assert.equal((await tool('stage_review_result',{requestId:sent.requestId,result:'Sample review ready'})).isError,undefined);
+  const dup=JSON.parse((await tool('stage_review_result',{requestId:sent.requestId,result:'Do not replace'})).content[0].text);
+  assert.equal(dup.alreadyStaged,true);
+  assert.equal((await (await review('GET')).json()).review.result,'Sample review ready');
+  assert.equal((await (await device('GET')).json()).draft.days.length,7);
+  await call('events/unsubscribe',args);
+  assert.equal((await (await review('GET')).json()).automatic,false);
+  assert.equal((await device('DELETE')).status,200);assert.equal((await (await review('GET')).json()).review,null);
   assert.equal((await (await device('GET')).json()).draft,null);
   assert.equal((await tool('stage_plan_draft',{requestId:shared.requestId,plan})).isError,true);
  }finally{await mf.dispose();}
