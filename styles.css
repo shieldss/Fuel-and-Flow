@@ -265,3 +265,11 @@
 @media (prefers-reduced-motion: reduce) { .review-progress::before { animation: none; width: 100%; } }
 
 #apply-update[hidden] { display: none; }
+
+.card-head.review-card-head { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: nowrap; gap: .65rem; }
+.review-card-head h2 { min-inline-size: 0; }
+.review-connection-status { margin-inline-start: auto; flex: 0 0 auto; display: inline-flex; align-items: center; gap: .4rem; min-block-size: 32px; white-space: nowrap; font-size: .8125rem; font-weight: 650; }
+.review-connection-status.is-connected { color: var(--ink); }
+.review-connection-status.is-disconnected { color: var(--green); text-decoration: underline; text-underline-offset: .15em; }
+.review-connection-dot { inline-size: .52rem; block-size: .52rem; border-radius: 50%; background: #c93b4d; }
+.is-connected .review-connection-dot { background: #1b9857; }
