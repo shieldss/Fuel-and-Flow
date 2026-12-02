@@ -256,3 +256,10 @@
 .review-response { margin-block-start: 1rem; padding: 1rem; border: 1px solid var(--line, currentColor); border-radius: .85rem; }
 .review-response h3 { margin-block: 0 .65rem; }
 .review-response-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; }
+
+/* The review service does not report a percentage. Show activity, not a forecast. */
+.review-progress { margin-block: .9rem .2rem; height: .38rem; border-radius: 999px; overflow: hidden; background: var(--line); }
+.review-progress[hidden], #connected-review-refresh[hidden] { display: none; }
+.review-progress::before { content: ""; display: block; width: 34%; height: 100%; border-radius: inherit; background: var(--green); animation: review-progress-slide 1.45s ease-in-out infinite alternate; }
+@keyframes review-progress-slide { from { transform: translateX(0); } to { transform: translateX(194%); } }
+@media (prefers-reduced-motion: reduce) { .review-progress::before { animation: none; width: 100%; } }
