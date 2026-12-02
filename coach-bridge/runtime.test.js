@@ -9,7 +9,7 @@ const client='https://chatgpt.com/oauth/client.json', callback='https://chatgpt.
 const deviceKey='a'.repeat(64), connectKey='b'.repeat(64);
 test('real Worker runtime: OAuth consent/PKCE, sharing, safe draft staging, retrieval and clearing',async()=>{
  const webhook='https://chatgpt.com/mcp-events/test', key=Buffer.alloc(32,5), delivered=[];
- let verificationStatus=403;
+ let verificationStatus=403, deferDelivery;
  execFileSync('node_modules/.bin/esbuild',['worker.js','--bundle','--format=esm','--external:cloudflare:workers','--outfile=dist/test-worker.mjs']);
  const mf=new Miniflare(await convertV4MiniflareOptions({compatibilityDate:'2026-11-29',compatibilityFlags:['global_fetch_strictly_public'],modules:true,scriptPath:'dist/test-worker.mjs',
   bindings:{APP_ORIGIN:app,MCP_RESOURCE:mcp,DEVICE_KEY:deviceKey,CONNECT_KEY:connectKey},kvNamespaces:['OAUTH_KV'],durableObjects:{COACH:{className:'CoachState',useSQLite:true}},
@@ -18,7 +18,9 @@ test('real Worker runtime: OAuth consent/PKCE, sharing, safe draft staging, retr
     const body=await req.text(),id=req.headers.get('webhook-id'),at=req.headers.get('webhook-timestamp');
     assert.equal(req.headers.get('webhook-signature'),'v1,'+createHmac('sha256',key).update(id+'.'+at+'.'+body).digest('base64'));
     const data=JSON.parse(body);if(data.type==='verification')return verificationStatus===200?Response.json({challenge:data.challenge}):new Response(null,{status:verificationStatus});
-    delivered.push(data);return new Response(null,{status:202});
+    delivered.push(data);
+    if(deferDelivery)return new Response(null,{status:await deferDelivery});
+    return new Response(null,{status:202});
    }
    assert.equal(req.url,client);return Response.json({client_id:client,client_name:'ChatGPT sample',redirect_uris:[callback],grant_types:['authorization_code','refresh_token'],response_types:['code'],token_endpoint_auth_method:'none'});}
  }));
@@ -62,10 +64,16 @@ test('real Worker runtime: OAuth consent/PKCE, sharing, safe draft staging, retr
   const retrieved=await (await device('GET')).json();
   assert.equal(retrieved.sample,true);assert.equal(retrieved.draft.days.length,7);
   const review=(method,body)=>device(method,body,app,deviceKey,'/device/review');
+  const cancel=(requestId,origin=app,token=deviceKey)=>device('DELETE',{requestId},origin,token,'/device/review/cancel');
+  assert.equal((await (await review('GET')).json()).canCancel,true);
   assert.equal((await device('GET',null,'https://example.org',deviceKey,'/device/review')).status,403);
   assert.equal((await device('GET',null,app,connectKey,'/device/review')).status,401);
   const rr={period:'week',date:'2026-12-02',sample:true,prompt:'Synthetic review metrics only'};
   const first=await (await review('PUT',rr)).json();assert.equal(first.delivery,'manual');
+  assert.equal((await cancel(first.requestId,'https://example.org')).status,403);
+  assert.equal((await cancel(first.requestId,app,connectKey)).status,401);
+  assert.equal((await cancel('invalid')).status,400);
+  assert.equal((await device('DELETE',null,app,deviceKey,'/device/review/cancel')).status,400);
   assert.equal((await call('events/list',{})).events[0].name,'review.requested');
   const args={name:'review.requested',arguments:{},delivery:{mode:'webhook',url:webhook,secret:'whsec_'+key.toString('base64')}};
   assert.equal((await call('events/subscribe',{...args,delivery:{...args.delivery,url:'https://chatgpt.com.evil.test/event'}},true)).code,-32015);
@@ -83,6 +91,10 @@ test('real Worker runtime: OAuth consent/PKCE, sharing, safe draft staging, retr
    if(status==='accepted')break;
    await new Promise(resolve=>setTimeout(resolve,50));
   }
+  const stale=await cancel(first.requestId);
+  assert.equal(stale.status,409);
+  assert.equal((await stale.json()).code,'review-not-pending');
+  assert.equal((await (await review('GET')).json()).review.requestId,sent.requestId);
   assert.equal(status,'accepted');assert.equal(delivered.length,1);
   assert.deepEqual(delivered[0].data,{requestId:sent.requestId,sample:true});
   assert.equal((await tool('get_review_request',{requestId:first.requestId})).isError,true);
@@ -93,10 +105,39 @@ test('real Worker runtime: OAuth consent/PKCE, sharing, safe draft staging, retr
   assert.equal((await tool('stage_review_result',{requestId:sent.requestId,result:'Sample review ready'})).isError,undefined);
   const dup=JSON.parse((await tool('stage_review_result',{requestId:sent.requestId,result:'Do not replace'})).content[0].text);
   assert.equal(dup.alreadyStaged,true);
+  assert.equal((await cancel(sent.requestId)).status,409,'a staged result is not a pending review');
   assert.equal((await (await review('GET')).json()).review.result,'Sample review ready');
+  let releaseDelivery;
+  deferDelivery=new Promise(resolve=>{releaseDelivery=resolve;});
+  try{
+   const pending=await (await review('PUT',rr)).json();
+   for(let attempt=0;!delivered.some(x=>x.data.requestId===pending.requestId)&&attempt<20;attempt++)await new Promise(resolve=>setTimeout(resolve,50));
+   assert.equal(delivered.filter(x=>x.data.requestId===pending.requestId).length,1,'callback was already in flight');
+   const canceled=await cancel(pending.requestId);
+   assert.equal(canceled.status,200);
+   assert.deepEqual(await canceled.json(),{service:'fuel-and-flow-coach-v1',cancelled:true,requestId:pending.requestId});
+   assert.equal((await (await review('GET')).json()).review,null);
+   assert.equal((await tool('get_review_request',{requestId:pending.requestId})).isError,true);
+   assert.equal((await tool('get_review_request',{})).isError,true);
+   assert.equal((await tool('stage_review_result',{requestId:pending.requestId,result:'Late result'})).isError,true);
+   assert.equal((await cancel(pending.requestId)).status,409);
+   releaseDelivery(503);
+   await new Promise(resolve=>setTimeout(resolve,1500));
+   assert.equal(delivered.filter(x=>x.data.requestId===pending.requestId).length,1,'cancelled callback was not retried');
+   assert.equal((await (await review('GET')).json()).review,null,'callback did not restore the request');
+  }finally{releaseDelivery(503);}
+  deferDelivery=null;
   assert.equal((await (await device('GET')).json()).draft.days.length,7);
   await call('events/unsubscribe',args);
   assert.equal((await (await review('GET')).json()).automatic,false);
+  const manual=await (await review('PUT',rr)).json();assert.equal(manual.delivery,'manual');
+  assert.equal((await cancel(manual.requestId)).status,200);
+  const replace=await (await review('PUT',rr)).json();assert.notEqual(replace.requestId,manual.requestId);
+  assert.equal((await tool('stage_review_result',{requestId:manual.requestId,result:'Late manual result'})).isError,true);
+  assert.equal((await (await review('GET')).json()).review.requestId,replace.requestId);
+  assert.equal((await review('DELETE')).status,200);
+  assert.equal((await (await review('GET')).json()).review,null);
+  assert.equal((await (await device('GET')).json()).draft.days.length,7);
   assert.equal((await device('DELETE')).status,200);assert.equal((await (await review('GET')).json()).review,null);
   assert.equal((await (await device('GET')).json()).draft,null);
   assert.equal((await tool('stage_plan_draft',{requestId:shared.requestId,plan})).isError,true);
