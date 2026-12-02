@@ -103,7 +103,13 @@ const routes={async fetch(req,env){
    return new Response(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Connect Fuel &amp; Flow</title><h1>Connect Fuel &amp; Flow to ChatGPT</h1><p>ChatGPT can read your expressly shared prompt and leave a draft. It cannot apply plans or log food.</p><form method="post"><input type="hidden" name="handle" value="${esc(consent.handle)}"><label>Plugin approval key <input type="password" name="key" required autocomplete="off" maxlength="64"></label> <button type="submit">Allow ChatGPT</button></form>`,{headers:consent.headers});
   }
   if(req.method==='POST'){
-   if(req.headers.get('origin')!==url.origin)return json({error:'Origin not allowed'},403);
+   const origin=req.headers.get('origin');
+   const sameOriginNavigation=origin==='null'
+    &&req.headers.get('sec-fetch-site')==='same-origin'
+    &&req.headers.get('sec-fetch-mode')==='navigate'
+    &&req.headers.get('sec-fetch-dest')==='document'
+    &&req.headers.get('sec-fetch-user')==='?1';
+   if(origin!==url.origin&&!sameOriginNavigation)return json({error:'Origin not allowed'},403);
    const f=new URLSearchParams(await bounded(req));
    if(!own(f.get('key'),env.CONNECT_KEY))return json({error:'Approval key not accepted. Go back and try again.'},403);
    const a=await oauth.approveConsent(req,f.get('handle'),{scope:[SCOPE]});
