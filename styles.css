@@ -263,3 +263,5 @@
 .review-progress::before { content: ""; display: block; width: 34%; height: 100%; border-radius: inherit; background: var(--green); animation: review-progress-slide 1.45s ease-in-out infinite alternate; }
 @keyframes review-progress-slide { from { transform: translateX(0); } to { transform: translateX(194%); } }
 @media (prefers-reduced-motion: reduce) { .review-progress::before { animation: none; width: 100%; } }
+
+#apply-update[hidden] { display: none; }
