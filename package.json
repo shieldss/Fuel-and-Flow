@@ -1,1 +1,1 @@
-{"name":"fuel-and-flow","version":"2.24.21","type":"module","private":true,"scripts":{"test":"node --test tests/*.test.js"}}
+{"name":"fuel-and-flow","version":"2.24.22","type":"module","private":true,"scripts":{"test":"node --test tests/*.test.js"}}
