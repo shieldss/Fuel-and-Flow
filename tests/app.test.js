@@ -101,7 +101,7 @@ test('Today quick logging preserves the plan and uses actual-log links, with dup
 test('Exercise BJJ notes preserves trial scores without creating or changing workouts',async()=>{
  const date=dateKey(),day=new Date().getDay(),seed=storage();
  seed.weeklyTraining.push({id:'bjj-quick',day,title:'BJJ session',type:'BJJ',time:'18:00',duration:60,intensity:'Moderate'});
- seed.days[date].notes='Existing context';seed.days[date].sleep=7.5;
+ seed.days[date]={meals:[],drinks:[],complete:false,notes:'Existing context',sleep:7.5};
  memory.set('fuel-and-flow-v1',JSON.stringify(seed));await import('../app.js?quick-bjj-regression');
  await click({action:'quick-exercise',scheduleId:'bjj-quick'});const before=storage();await click({action:'quick-bjj'});assert.match(element('#modal').innerHTML,/Snack trial · A/);
  const f=element('#quick-bjj-form');f.values={notes:'Existing context',pre:'5',late:'8',comfort:'0'};f.onsubmit({preventDefault(){}});
@@ -469,4 +469,55 @@ test('barcode shortcuts are visible across Foods, Plan and Food log and keep ent
  assert.match(element('#modal').innerHTML,/id="meal-scan-barcode"/);
  element('#modal').close();
  assert.deepEqual(storage(),before);
+});
+
+
+test('Planned meals footer auto-completes the shared food log only after the final linked item, and Undo rolls back the flag and new snapshot',async()=>{
+ const date=dateKey(),seed=storage(),meal={id:'finish-a',name:'Breakfast',time:'08:00',portion:'1 bowl',calories:300,protein:20,carbs:40,fat:7};
+ seed.plans[date]={meals:[meal,{...meal,id:'finish-b',name:'Lunch',time:'12:00'}],notes:''};
+ seed.days[date]={meals:[{...meal,id:'unlinked'}],complete:false};
+ memory.set('fuel-and-flow-v1',JSON.stringify(seed));await import('../app.js?auto-complete-overview');
+ const html=()=>element('#app').innerHTML, checked=()=>/id="complete" checked/.test(html());
+ assert.match(html(),/class="card quick-plan"[\s\S]*id="complete"[^>]*> All food and drinks logged[\s\S]*?<\/section>/);
+ assert.equal(checked(),false);
+ await click({action:'quick-eat',date,id:'finish-a'});
+ assert.equal(checked(),false);assert.equal(storage().days[date].complete,false);
+ await click({action:'quick-portion',date,id:'finish-b'});
+ const form=element('#quick-portion-form');form.values={multiplier:'0.5'};form.onsubmit({preventDefault(){}});
+ assert.equal(checked(),true);assert.equal(storage().days[date].complete,true);
+ assert.equal(storage().days[date].goalSnapshot.source,'Completed food log');
+ element('#toast').lastChild.onclick();
+ assert.equal(checked(),false);assert.equal(storage().days[date].complete,false);assert.equal(storage().days[date].goalSnapshot,undefined);
+ assert.equal(storage().days[date].meals.length,2);
+ await click({action:'quick-eat',date,id:'finish-b'});
+ await click({action:'quick-water',oz:String(seed.quickPrefs.waterOz[0])});
+ assert.equal(checked(),true);assert.equal(storage().days[date].complete,true);
+ await click({action:'section',group:'today',panel:'food'});
+ assert.equal(checked(),true);
+ element('#complete').onchange({target:{checked:false}});
+ await click({action:'section',group:'today',panel:'overview'});
+ assert.equal(checked(),false);
+ await click({action:'quick-extra',date,id:'finish-b'});element('#confirm-action').onclick();
+ assert.equal(checked(),false);
+ await import('../app.js?auto-complete-override-reload');assert.equal(checked(),false);
+});
+
+test('Logging from Plan shares the same completion rule; skipped and empty plans do not automatically complete',async()=>{
+ const date=addDays(dateKey(),-1),emptyDate=addDays(date,-1),seed=storage();
+ const a={id:'plan-complete-a',name:'Snack',time:'15:00',portion:'1 bowl',calories:210,protein:18,carbs:32,fat:1},b={...a,id:'plan-complete-b',name:'Dinner',time:'19:00',skipped:true};
+ seed.plans[date]={meals:[a,b],notes:''};delete seed.days[date];delete seed.plans[emptyDate];delete seed.days[emptyDate];
+ memory.set('fuel-and-flow-v1',JSON.stringify(seed));await import('../app.js?auto-complete-plan');
+ await click({action:'open-day',date:emptyDate});
+ await click({action:'section',group:'today',panel:'overview'});
+ assert.match(element('#app').innerHTML,/No meals planned[\s\S]*id="complete">/);
+ assert.equal(storage().days[emptyDate],undefined);
+ await click({action:'eat-plan',date,index:'0'});element('#confirm-action').onclick();
+ assert.equal(storage().days[date].complete,false);
+ await click({action:'eat-plan',date,index:'1'});element('#confirm-action').onclick();
+ assert.equal(storage().days[date].complete,true);
+ assert.equal(storage().days[date].meals[1].time,'19:00');
+ await click({action:'open-day',date});assert.match(element('#app').innerHTML,/id="complete" checked/);
+ await click({action:'section',group:'today',panel:'food'});
+ await click({action:'delete-meal',id:storage().days[date].meals[1].id});element('#confirm-action').onclick();
+ assert.equal(storage().days[date].complete,false);
 });
