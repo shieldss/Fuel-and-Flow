@@ -65,7 +65,9 @@ test('real Worker runtime: OAuth consent/PKCE, sharing, safe draft staging, retr
   assert.equal(retrieved.sample,true);assert.equal(retrieved.draft.days.length,7);
   const review=(method,body)=>device(method,body,app,deviceKey,'/device/review');
   const cancel=(requestId,origin=app,token=deviceKey)=>device('DELETE',{requestId},origin,token,'/device/review/cancel');
-  assert.equal((await (await review('GET')).json()).canCancel,true);
+  const clear=(requestId,origin=app,token=deviceKey)=>device('DELETE',{requestId},origin,token,'/device/review/clear');
+  const capabilities=await (await review('GET')).json();
+  assert.equal(capabilities.canCancel,true);assert.equal(capabilities.canClear,true);
   assert.equal((await device('GET',null,'https://example.org',deviceKey,'/device/review')).status,403);
   assert.equal((await device('GET',null,app,connectKey,'/device/review')).status,401);
   const rr={period:'week',date:'2026-12-02',sample:true,prompt:'Synthetic review metrics only'};
@@ -73,6 +75,12 @@ test('real Worker runtime: OAuth consent/PKCE, sharing, safe draft staging, retr
   assert.equal((await cancel(first.requestId,'https://example.org')).status,403);
   assert.equal((await cancel(first.requestId,app,connectKey)).status,401);
   assert.equal((await cancel('invalid')).status,400);
+  assert.equal((await clear(first.requestId,'https://example.org')).status,403);
+  assert.equal((await clear(first.requestId,app,connectKey)).status,401);
+  assert.equal((await clear('invalid')).status,400);
+  const pendingClear=await clear(first.requestId);assert.equal(pendingClear.status,409);
+  assert.equal((await pendingClear.json()).code,'review-not-completed');
+  assert.equal((await (await review('GET')).json()).review.requestId,first.requestId);
   assert.equal((await device('DELETE',null,app,deviceKey,'/device/review/cancel')).status,400);
   assert.equal((await call('events/list',{})).events[0].name,'review.requested');
   const args={name:'review.requested',arguments:{},delivery:{mode:'webhook',url:webhook,secret:'whsec_'+key.toString('base64')}};
@@ -106,13 +114,24 @@ test('real Worker runtime: OAuth consent/PKCE, sharing, safe draft staging, retr
   const dup=JSON.parse((await tool('stage_review_result',{requestId:sent.requestId,result:'Do not replace'})).content[0].text);
   assert.equal(dup.alreadyStaged,true);
   assert.equal((await cancel(sent.requestId)).status,409,'a staged result is not a pending review');
+  assert.equal((await clear(first.requestId)).status,409,'stale ID cannot clear newer completed review');
   assert.equal((await (await review('GET')).json()).review.result,'Sample review ready');
+  const cleared=await clear(sent.requestId);
+  assert.equal(cleared.status,200);
+  assert.deepEqual(await cleared.json(),{service:'fuel-and-flow-coach-v1',cleared:true,requestId:sent.requestId});
+  const afterClear=await (await review('GET')).json();assert.equal(afterClear.review,null);assert.equal(afterClear.automatic,true);
+  assert.equal((await tool('get_review_request',{requestId:sent.requestId})).isError,true);
+  assert.equal((await tool('stage_review_result',{requestId:sent.requestId,result:'Do not restore the cleared review'})).isError,true);
+  assert.equal((await (await device('GET')).json()).draft.days.length,7);
+  assert.equal((await clear(sent.requestId)).status,409);
   let releaseDelivery;
   deferDelivery=new Promise(resolve=>{releaseDelivery=resolve;});
   try{
    const pending=await (await review('PUT',rr)).json();
    for(let attempt=0;!delivered.some(x=>x.data.requestId===pending.requestId)&&attempt<20;attempt++)await new Promise(resolve=>setTimeout(resolve,50));
    assert.equal(delivered.filter(x=>x.data.requestId===pending.requestId).length,1,'callback was already in flight');
+   assert.equal((await clear(sent.requestId)).status,409,'stale completed ID cannot clear a new pending request');
+   assert.equal((await clear(pending.requestId)).status,409,'current pending request requires Cancel, not Clear');
    const canceled=await cancel(pending.requestId);
    assert.equal(canceled.status,200);
    assert.deepEqual(await canceled.json(),{service:'fuel-and-flow-coach-v1',cancelled:true,requestId:pending.requestId});

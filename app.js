@@ -1,6 +1,6 @@
-import {APP_VERSION,checkPublishedRelease} from './app-updates.js?v=2.24.24';
-import {connectedReview,reviewPeriods,reviewWindow} from './coach-review.js?v=2.24.24';
-import {readConnection,normalizeConnection,saveConnection,forgetConnection,coachRequest,coachReviewRequest,cancelCoachReview} from './coach-connection.js?v=2.24.24';
+import {APP_VERSION,checkPublishedRelease} from './app-updates.js?v=2.24.25';
+import {connectedReview,reviewPeriods,reviewWindow} from './coach-review.js?v=2.24.25';
+import {readConnection,normalizeConnection,saveConnection,forgetConnection,coachRequest,coachReviewRequest,cancelCoachReview,clearCoachReview} from './coach-connection.js?v=2.24.25';
 import {pushSupported,readPushPreferences,pushError,onPushStatus,reconcilePush,enablePush,disablePush,testBrowserNotification,testPushDelivery,latestPushSync,describeReminderSync,describePushStatus,deviceTimeZone,scheduledPushTestStatus} from './push-reminders.js?v=2.24.15';
 import {isAccentColor,accentPalette,basePalette,accentSuggestions,APP_FONTS,isAppFont} from './appearance-tools.js?v=2.22.0';
 import {DRINK_TYPES,validateDrink,dayIntake,fluidTotal} from './hydration-tools.js?v=2.15.0';
@@ -460,7 +460,7 @@ function reviewFormHTML(){
  const ready=!!readConnection();
  return `<section class="card focus-card"><div class="card-head"><h2>Review your results</h2></div><div class="fields"><label class="field">Review period<select id="review-period">${Object.entries(reviewPeriods).map(([value,label])=>`<option value="${value}" ${period===value?'selected':''}>${label}</option>`).join('')}</select></label><label class="field">Date in period<input type="date" id="review-date" value="${esc(selected)}" max="${dateKey()}" required></label></div>
  <p class="small muted" id="review-range"></p>${ready?`<p class="small muted">Requesting a review shares only the selected period’s nutrition, training, and check-in metrics with your connected ChatGPT workspace. No names, journal notes, or meal titles are sent. Use an approved private workspace for your logs.</p><div class="actions"><button class="btn" data-action="connected-review">${icon('bolt')} Get ChatGPT review</button><button class="text-button" data-action="connected-review-sample">Try a sample</button></div>
- <div id="connected-review-progress" class="review-progress" role="progressbar" aria-label="Review request in progress" hidden></div><p class="small" id="connected-review-status" role="status">Checking your connection…</p><div class="actions"><button class="text-button" id="connected-review-refresh" type="button" data-action="connected-review-refresh" hidden>Check for review</button><button class="btn secondary" id="connected-review-cancel" type="button" data-action="connected-review-cancel" hidden>Cancel review</button></div><div id="connected-review-output"></div>
+ <div id="connected-review-progress" class="review-progress" role="progressbar" aria-label="Review request in progress" hidden></div><p class="small" id="connected-review-status" role="status">Checking your connection…</p><div class="actions"><button class="text-button" id="connected-review-refresh" type="button" data-action="connected-review-refresh" hidden>Check for review</button><button class="btn secondary" id="connected-review-cancel" type="button" data-action="connected-review-cancel" hidden>Cancel review</button><button class="btn secondary" id="connected-review-clear" type="button" aria-label="Clear completed review" data-action="connected-review-clear" hidden>Clear</button></div><div id="connected-review-output"></div>
  `:`<p class="small muted">Set up your private ChatGPT connection to get a review here.</p>`}
  <details class="form-group" ${coachPrompt?'open':''}><summary>Use a prompt manually</summary><div class="actions">${ready?'<button class="btn secondary" data-action="coach-share">Preview and share full prompt</button>':''}<button class="btn secondary" data-action="generate">${icon('bolt')} Generate prompt</button>${coachPrompt?'<button class="btn soft" data-action="copy-prompt">'+icon('copy')+' Copy prompt</button>':''}</div>${coachPrompt?`<textarea id="prompt-output" aria-label="Generated review prompt" class="prompt-box" readonly>${esc(coachPrompt)}</textarea>`:''}</details></section>`;
 }
@@ -479,19 +479,22 @@ function reviewFeedback(text,{busy=false,retry=false}={}){
  if(progress)progress.hidden=!busy;
  if(refresh)refresh.hidden=!retry;
 }
-function setReviewCancel(requestId='',supported=false){
- const button=$('#connected-review-cancel');
- if(!button)return;
- button.hidden=!requestId;
- button.dataset.requestId=requestId;
- button.dataset.supported=supported?'yes':'no';
- button.disabled=reviewFlight;
+function setReviewActions(info={}){
+ const review=info.review;
+ for(const [action,selected,supported] of [['cancel',review&&!review.result,info.canCancel],['clear',review?.result,info.canClear]]){
+  const button=$('#connected-review-'+action);
+  if(!button)continue;
+  button.hidden=!selected;
+  button.dataset.requestId=selected?review.requestId:'';
+  button.dataset.supported=supported===true?'yes':'no';
+  button.disabled=reviewFlight;
+ }
 }
 function reviewStatus(info,{timedOut=false}={}){
  const out=$('#connected-review-output');
  if(!out)return;
  const review=info.review;
- setReviewCancel(review&&!review.result?review.requestId:'',info.canCancel===true);
+ setReviewActions(info);
  if(!review){
   reviewFeedback(info.automatic?'Automatic reviews are ready.':'Automatic reviews are not connected. You can still request a review and ask the plugin to return it.');
   if(out.innerHTML)out.replaceChildren();
@@ -532,27 +535,27 @@ function pollReviews(wait=0,tries=0){
 }
 function setReviewFlight(busy){
  reviewFlight=busy;
- for(const b of document.querySelectorAll('[data-action="connected-review"],[data-action="connected-review-sample"],[data-action="connected-review-cancel"]'))b.disabled=busy;
+ for(const b of document.querySelectorAll('[data-action="connected-review"],[data-action="connected-review-sample"],[data-action="connected-review-cancel"],[data-action="connected-review-clear"]'))b.disabled=busy;
 }
-async function cancelConnectedReview(button){
+async function removeConnectedReview(button,completed){
  const connection=readConnection(),{requestId,supported}=button.dataset;
  if(!connection||!requestId||reviewFlight)return;
  if(supported!=='yes'){
-  toast('Update your Fuel & Flow coach Worker to cancel this review.');
+  toast('Update your Fuel & Flow coach Worker to '+(completed?'clear':'cancel')+' this review.');
   return;
  }
  stopReviewPoll();const mark=reviewEpoch;
  setReviewFlight(true);
- reviewFeedback('Cancelling the review…');
+ reviewFeedback(completed?'Clearing the review…':'Cancelling the review…');
  let checkAgain=false;
  try{
-  const cancelled=await cancelCoachReview(connection,requestId);
+  const removed=await (completed?clearCoachReview:cancelCoachReview)(connection,requestId);
   if(mark!==reviewEpoch)return;
-  setReviewCancel();
+  setReviewActions();
   $('#connected-review-output')?.replaceChildren();
-  if(cancelled)reviewFeedback('Review cancelled. Your logs and plans are unchanged.');
+  if(removed)reviewFeedback((completed?'Review cleared. ':'Review cancelled. ')+'Your logs and plans are unchanged.');
   else{
-   toast('That review is no longer pending.');
+   toast(completed?'That completed review is no longer available.':'That review is no longer pending.');
    reviewFeedback('Checking for your review…');
    checkAgain=true;
   }
@@ -569,7 +572,7 @@ async function requestConnectedReview(button,sample){
  const payload=connectedReview(state,$('#review-period').value,$('#review-date').value,{sample});
  stopReviewPoll();const mark=reviewEpoch;
  setReviewFlight(true);
- setReviewCancel();
+ setReviewActions();
  reviewFeedback('Saving the review request…',{busy:true});
  $('#connected-review-output')?.replaceChildren();
  try{
@@ -685,7 +688,7 @@ function bindPushSettings(){
   catch(err){const status=$('#push-status');if(status)status.textContent=err.message;off.disabled=false;}
  };
 }
-function settingsHTML(){const p=state.profile,field=(key,label,type='text')=>`<label class="field">${label}<input name="${key}" type="${type}" value="${esc(p[key])}" ${type==='number'?'min="0" max="10000" step="0.1"':''}></label>`,top=panels.settings==='home'?'':`<button class="text-button back-link" data-action="section" data-group="settings" data-panel="home">← All settings</button>${sectionNav('settings')}`;if(panels.settings==='home')return `<div class="settings-grid">${[['profile','Profile','settings','Personal details and food preferences'],['goals','Daily goals','bolt','BJJ / non-BJJ macros, hydration and energy'],['connections','Connections','search','Food search and ChatGPT settings'],['data','Backups & data','download','Export, restore and reminders'],['notifications','Notifications','sun','Four-hour meal-gap alerts'],['app','Appearance & updates','sun','Theme, install and application version']].map(([id,label,i,sub])=>routeButton('settings',id,label,i,sub)).join('')}</div><div class="context-bar"><span>Fuel & Flow v2.24.24 · data stays on your device</span><button class="text-button" data-action="nav" data-view="plan" data-panel="training">Training schedule →</button></div>`;
+function settingsHTML(){const p=state.profile,field=(key,label,type='text')=>`<label class="field">${label}<input name="${key}" type="${type}" value="${esc(p[key])}" ${type==='number'?'min="0" max="10000" step="0.1"':''}></label>`,top=panels.settings==='home'?'':`<button class="text-button back-link" data-action="section" data-group="settings" data-panel="home">← All settings</button>${sectionNav('settings')}`;if(panels.settings==='home')return `<div class="settings-grid">${[['profile','Profile','settings','Personal details and food preferences'],['goals','Daily goals','bolt','BJJ / non-BJJ macros, hydration and energy'],['connections','Connections','search','Food search and ChatGPT settings'],['data','Backups & data','download','Export, restore and reminders'],['notifications','Notifications','sun','Four-hour meal-gap alerts'],['app','Appearance & updates','sun','Theme, install and application version']].map(([id,label,i,sub])=>routeButton('settings',id,label,i,sub)).join('')}</div><div class="context-bar"><span>Fuel & Flow v2.24.25 · data stays on your device</span><button class="text-button" data-action="nav" data-view="plan" data-panel="training">Training schedule →</button></div>`;
 if(panels.settings==='notifications')return top+pushSettingsHTML();
 if(panels.settings==='connections')return top+`<div class="more-intro"><h2>Connections</h2><p class="small muted">Manage food search and the optional private ChatGPT connection.</p></div><div class="settings-app-grid">${lookupSettingsHTML()}${coachConnectionSettingsHTML()}</div>`;
 if(panels.settings==='data')return top+`<section class="card focus-card"><h2>Backups & data</h2><p class="small muted">Your diary, plans and settings are stored in this browser.</p><div class="actions" style="margin:18px 0"><button class="btn" data-action="export">${icon('download')} Download backup</button><button class="btn secondary" data-action="restore">Restore backup</button></div><input type="file" id="backup-file" accept="application/json,.json" hidden>${backupStatusHTML()}<details class="form-group"><summary>Storage & privacy</summary><p class="small muted">Data does not automatically sync between devices or hosting addresses. Clearing browser storage removes local entries. Restore shows a preview before replacing data.</p></details></section>`;
@@ -843,7 +846,7 @@ function groupGlassHeader(){
  update();
  if(typeof ResizeObserver==='function'){glassTitleObserver=new ResizeObserver(update);glassTitleObserver.observe(title);}
 }
-function render(){stopReviewPoll();applyTheme();dirtyView=false;overviewCheckinEdit=null;const names={today:'Today',plan:'Plan',foods:'Foods',insights:'Trends',more:'More',coach:'ChatGPT',settings:'Settings'},descriptions={today:'Your daily rhythm',plan:'Meals, shopping & training',foods:'Your food library',insights:'Patterns over time',more:'Tools & settings',coach:'Reviews and meal planning',settings:'Make it yours'};$('#app').innerHTML=`<div class="shell"><a class="skip-link" href="#main-content">Skip to content</a><aside class="sidebar"><div class="brand"><img class="brandmark" src="./icons/logo.svg" alt="Fuel & Flow logo"><div>Fuel & Flow<small>ENERGY IN. LIFE OUT.</small></div></div><nav class="nav" aria-label="Main navigation">${PRIMARY_NAV.map(([id,label,i])=>{const active=id==='more'?['more','settings','coach'].includes(view):view===id;return `<button data-action="nav" data-view="${id}" class="${active?'active':''} ${id==='more'?'mobile-more':''}" ${active?'aria-current="page"':''}>${icon(i)}<span>${label}</span></button>`;}).join('')}</nav><nav class="secondary-nav" aria-label="Tools"><span class="eyebrow">Tools</span>${[['coach','ChatGPT','chat'],['settings','Settings','settings']].map(([id,label,i])=>`<button data-action="nav" data-view="${id}" ${view===id?'aria-current="page"':''} class="${view===id?'active':''}">${icon(i)}${label}</button>`).join('')}</nav><div class="sidebar-footer"><span class="avatar">${esc((state.profile.name||'F')[0])}</span> ${esc(state.profile.name||'Your')} daily flow<br><button class="text-button" data-action="nav" data-view="settings" data-panel="app">v2.24.24${updateAvailable?' · Update available':''}</button></div></aside><main id="main-content" tabindex="-1" data-view="${view}" data-panel="${currentPanel()}"><header class="app-header"><div><div class="eyebrow">${descriptions[view]}</div><h1>${names[view]}</h1></div>${view==='plan'?planWeekControlHTML():['today','insights'].includes(view)?`<div class="date-control"><button class="iconbtn" data-action="prev-day" aria-label="Previous day">←</button><label><span class="sr-only">Selected date</span><input type="date" id="selected-date" value="${selected}" required></label><button class="iconbtn" data-action="next-day" aria-label="Next day">→</button>${selected!==dateKey()?'<button class="text-button" data-action="date-today">Today</button>':''}</div>`:''}</header><div id="view-content">${({today:todayHTML,plan:planHTML,foods:foodsHTML,insights:insightsHTML,more:moreHTML,coach:coachHTML,settings:settingsHTML}[view])()}</div></main></div>`;groupGlassHeader();bindForms();bindViewForms();rememberRoute();$('.section-nav [aria-current="page"]')?.scrollIntoView?.({block:'nearest',inline:'nearest'});}
+function render(){stopReviewPoll();applyTheme();dirtyView=false;overviewCheckinEdit=null;const names={today:'Today',plan:'Plan',foods:'Foods',insights:'Trends',more:'More',coach:'ChatGPT',settings:'Settings'},descriptions={today:'Your daily rhythm',plan:'Meals, shopping & training',foods:'Your food library',insights:'Patterns over time',more:'Tools & settings',coach:'Reviews and meal planning',settings:'Make it yours'};$('#app').innerHTML=`<div class="shell"><a class="skip-link" href="#main-content">Skip to content</a><aside class="sidebar"><div class="brand"><img class="brandmark" src="./icons/logo.svg" alt="Fuel & Flow logo"><div>Fuel & Flow<small>ENERGY IN. LIFE OUT.</small></div></div><nav class="nav" aria-label="Main navigation">${PRIMARY_NAV.map(([id,label,i])=>{const active=id==='more'?['more','settings','coach'].includes(view):view===id;return `<button data-action="nav" data-view="${id}" class="${active?'active':''} ${id==='more'?'mobile-more':''}" ${active?'aria-current="page"':''}>${icon(i)}<span>${label}</span></button>`;}).join('')}</nav><nav class="secondary-nav" aria-label="Tools"><span class="eyebrow">Tools</span>${[['coach','ChatGPT','chat'],['settings','Settings','settings']].map(([id,label,i])=>`<button data-action="nav" data-view="${id}" ${view===id?'aria-current="page"':''} class="${view===id?'active':''}">${icon(i)}${label}</button>`).join('')}</nav><div class="sidebar-footer"><span class="avatar">${esc((state.profile.name||'F')[0])}</span> ${esc(state.profile.name||'Your')} daily flow<br><button class="text-button" data-action="nav" data-view="settings" data-panel="app">v2.24.25${updateAvailable?' · Update available':''}</button></div></aside><main id="main-content" tabindex="-1" data-view="${view}" data-panel="${currentPanel()}"><header class="app-header"><div><div class="eyebrow">${descriptions[view]}</div><h1>${names[view]}</h1></div>${view==='plan'?planWeekControlHTML():['today','insights'].includes(view)?`<div class="date-control"><button class="iconbtn" data-action="prev-day" aria-label="Previous day">←</button><label><span class="sr-only">Selected date</span><input type="date" id="selected-date" value="${selected}" required></label><button class="iconbtn" data-action="next-day" aria-label="Next day">→</button>${selected!==dateKey()?'<button class="text-button" data-action="date-today">Today</button>':''}</div>`:''}</header><div id="view-content">${({today:todayHTML,plan:planHTML,foods:foodsHTML,insights:insightsHTML,more:moreHTML,coach:coachHTML,settings:settingsHTML}[view])()}</div></main></div>`;groupGlassHeader();bindForms();bindViewForms();rememberRoute();$('.section-nav [aria-current="page"]')?.scrollIntoView?.({block:'nearest',inline:'nearest'});}
 function bindViewForms(){if(view==='coach'&&coachMode==='review'){setReviewRange();for(const id of ['review-period','review-date'])$('#'+id)?.addEventListener('change',setReviewRange);if(readConnection())pollReviews();}if(view==='today'&&panels.today==='overview'){const more=$('#today-other-meals'),date=selected;if(more)more.ontoggle=()=>{if(more.open)expandedPlans.add(date);else expandedPlans.delete(date);};}if(view==='foods'&&panels.foods==='usual')for(const [key,id] of [['category','usual-category'],['sort','usual-sort'],['direction','usual-direction']])$('#'+id).onchange=e=>{usualView[key]=e.target.value;listPages.foods=0;render();};for(const key of ['foods','groceries'])if($('#'+key+'-filter'))$('#'+key+'-filter').onsubmit=e=>{e.preventDefault();listQueries[key]=String(Object.fromEntries(new FormData(e.target)).query||'');listPages[key]=0;render();};}
 function openModal(html){const modal=$('#modal');modal.innerHTML=html;modal.showModal();modal.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>modal.close());}
 function confirmDialog(title,text,action){openModal(`<h2>${esc(title)}</h2><p>${esc(text)}</p><div class="modal-actions"><button class="btn secondary" data-close>Cancel</button><button class="btn" id="confirm-action">Confirm</button></div>`);$('#confirm-action').onclick=()=>{$('#modal').close();action();};}
@@ -1001,7 +1004,7 @@ if(action==='copy-prompt'){const prompt=refreshCoachPrompt();if($('#prompt-outpu
 if(action==='coach-share')coachShareDialog();
 if(action==='connected-review'||action==='connected-review-sample')await requestConnectedReview(b,action==='connected-review-sample');
 if(action==='connected-review-refresh'&&!reviewFlight){reviewFeedback('Checking for your review…');pollReviews();}
-if(action==='connected-review-cancel')await cancelConnectedReview(b);
+if(action==='connected-review-cancel'||action==='connected-review-clear')await removeConnectedReview(b,action==='connected-review-clear');
 if(action==='coach-demo')confirmDialog('Send a sample request?','No personal data will be shared. This replaces any existing shared prompt or pending draft on your private connection.',()=>sendCoachSample(b).catch(err=>toast(err.message)));
 if(action==='coach-fetch')await fetchCoachDraft(b);
 if(action==='preview-import')previewImport();

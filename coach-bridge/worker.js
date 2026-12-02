@@ -3,7 +3,7 @@ import {parsePlan, validDate, weekStart, range} from '../core.js';
 import {reviewEvent,reviewCallback,reviewCallbackTraceOrigin,reviewSecret,reviewSubscriptionId,signedReviewWebhook,reviewEventPayload} from './review-events.js';
 
 const DAY=86400000, LIMIT=192*1024, SCOPE='fuel:coach';
-const REVIEW_CANCEL='/device/review/cancel';
+const REVIEW_CANCEL='/device/review/cancel', REVIEW_CLEAR='/device/review/clear';
 const reviewId=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const CHATGPT_CLIENT='https://chatgpt.com/oauth/client.json';
 const CALLBACK='https://chatgpt.com/connector_platform_oauth_redirect';
@@ -54,25 +54,26 @@ export class CoachState{
  }
  async reviewRoute(path,req){
   const key='review';
-  if(path===REVIEW_CANCEL){
+  if(path===REVIEW_CANCEL||path===REVIEW_CLEAR){
+   const completed=path===REVIEW_CLEAR;
    if(req.method!=='DELETE')return reply({error:'Method not allowed.'},405);
    let p;try{p=JSON.parse(await bounded(req));}catch{return reply({error:'Invalid review request ID.'},400);}
    if(typeof p?.requestId!=='string'||!reviewId.test(p.requestId))return reply({error:'Invalid review request ID.'},400);
-   const cancelled=await this.storage.transaction(async tx=>{
+   const removed=await this.storage.transaction(async tx=>{
     const x=await tx.get(key);
-    if(x?.id!==p.requestId||x.expires<=Date.now()||x.result)return false;
+    if(x?.id!==p.requestId||x.expires<=Date.now()||Boolean(x.result)!==completed)return false;
     await tx.delete(key);return true;
    });
-   if(!cancelled)return reply({code:'review-not-pending'},409);
+   if(!removed)return reply({code:completed?'review-not-completed':'review-not-pending'},409);
    await this.scheduleReviewCleanup();
-   return reply({cancelled:true,requestId:p.requestId});
+   return reply({[completed?'cleared':'cancelled']:true,requestId:p.requestId});
   }
   if(path==='/device/review'){
    if(req.method==='GET'){
     const [record,sub]=await Promise.all([this.storage.get(key),this.storage.get('review-subscription')]);
     const current=record?.expires>Date.now()?record:null;
     const automatic=!!sub&&sub.expires>Date.now()&&sub.generation===(this.env.AUTH_GENERATION||'1')&&!!reviewCallback(sub.url,this.env.REVIEW_CALLBACK_ORIGIN);
-    return reply({automatic,canCancel:true,review:current?{requestId:current.id,period:current.period,date:current.date,from:current.from,to:current.to,sample:current.sample,delivery:current.delivery,expiresAt:new Date(current.expires).toISOString(),result:current.result}:null});
+    return reply({automatic,canCancel:true,canClear:true,review:current?{requestId:current.id,period:current.period,date:current.date,from:current.from,to:current.to,sample:current.sample,delivery:current.delivery,expiresAt:new Date(current.expires).toISOString(),result:current.result}:null});
    }
    if(req.method==='DELETE'){await this.storage.delete(key);await this.scheduleReviewCleanup();return reply({cleared:true});}
    if(req.method==='PUT'){
@@ -157,7 +158,7 @@ export class CoachState{
  }
  async fetch(req){
   const path=new URL(req.url).pathname;
-  if(['/device/review',REVIEW_CANCEL,'/review-read','/review-stage'].includes(path))return this.reviewRoute(path,req);
+  if(['/device/review',REVIEW_CANCEL,REVIEW_CLEAR,'/review-read','/review-stage'].includes(path))return this.reviewRoute(path,req);
   if(['/review-subscribe','/review-unsubscribe','/review-subscription-revoke'].includes(path))return this.subscriptionRoute(path,req);
   let x=await this.storage.get('request');
   if(x?.expires<=Date.now()){await this.storage.delete('request');x=null;}
@@ -225,7 +226,7 @@ const mcp={
 const allowedRequest=r=>r.clientId===CHATGPT_CLIENT&&r.redirectUri===CALLBACK&&r.codeChallengeMethod==='S256';
 const routes={async fetch(req,env){
  const url=new URL(req.url);
- if(['/device','/device/review',REVIEW_CANCEL].includes(url.pathname)){
+ if(['/device','/device/review',REVIEW_CANCEL,REVIEW_CLEAR].includes(url.pathname)){
   const origin=req.headers.get('origin');
   if(origin!==env.APP_ORIGIN)return json({error:'Origin not allowed'},403);
   const headers={'access-control-allow-origin':origin,vary:'Origin','access-control-allow-headers':'Authorization, Content-Type','access-control-allow-methods':'GET, PUT, DELETE, OPTIONS'};
