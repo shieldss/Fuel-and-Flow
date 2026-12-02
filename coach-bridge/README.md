@@ -1,6 +1,6 @@
 # Private Connected ChatGPT for Fuel & Flow
 
-Fuel & Flow remains on GitHub Pages and its diary remains local to the browser. This optional, single-owner Cloudflare Worker holds only explicitly shared requests and their pending meal-plan draft or results review (one of each). Each expires after 24 hours. ChatGPT can read the shared request and stage a draft, but cannot change your food logs or apply a plan. Clear the bridge from **ChatGPT → Manage connection → Clear shared data**. This does not erase data from ChatGPT conversation history.
+Fuel & Flow remains on GitHub Pages and its diary remains local to the browser. This optional, single-owner Cloudflare Worker holds only explicitly shared requests and their pending meal-plan draft or results review (one of each). Each expires after 24 hours. ChatGPT can read the shared request and stage a draft, but cannot change your food logs or apply a plan. Clear the bridge from **Tools & Settings → Connections → ChatGPT connection → Clear shared data**. This does not erase data from ChatGPT conversation history.
 
 ## Before deployment
 
@@ -30,7 +30,7 @@ cp -n wrangler.example.toml wrangler.toml
 npx wrangler deploy --secrets-file .dev.vars.coach.json
 ```
 
-4. After it deploys, open **Fuel & Flow → ChatGPT → Set up connection**. Use the deployed Worker URL (without `/mcp`) and **DEVICE_KEY**, then **Test and save**. The device key is stored on that browser, not in app backups. Use it only in Fuel & Flow.
+4. After it deploys, open **Fuel & Flow → Tools & Settings → Connections → ChatGPT connection**. Use the deployed Worker URL (without `/mcp`) and **DEVICE_KEY**, then **Test and save**. The device key is stored on that browser, not in app backups. Use it only in Fuel & Flow.
 5. On ChatGPT web, in the intended workspace, go to **Plugins → + → Add custom MCP server**. Set the name to **Fuel & Flow**, the endpoint to the deployed Worker URL plus `/mcp`, and authentication to **OAuth** using the ChatGPT metadata document option (CIMD) when shown. Only the canonical ChatGPT client and stable callback are accepted. On the Worker approval page, use **CONNECT_KEY**, never **DEVICE_KEY**. Leave it private; do not publish to the workspace directory for a personal test. If the workspace doesn't let you add or use the plugin, stop rather than changing its permissions.
 6. In Fuel & Flow tap **Send a sample request**. In a new ChatGPT conversation, ask **“@Fuel & Flow read my latest sample request and send back a test draft.”** Then tap **Get ChatGPT draft** in Fuel & Flow. Expect **Sample draft received** with seven days and no Apply button. Confirm this once in the Android ChatGPT app as well before using real context.
 
