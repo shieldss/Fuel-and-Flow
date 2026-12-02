@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {connectedReview,reviewWindow} from '../coach-review.js';
-import {coachReviewRequest,cancelCoachReview} from '../coach-connection.js';
+import {coachReviewRequest,cancelCoachReview,clearCoachReview} from '../coach-connection.js';
 import {emptyState,freshDay} from '../core.js';
 import {reviewCallback,reviewCallbackTraceOrigin,reviewSecret,reviewEventPayload,signedReviewWebhook} from '../coach-bridge/review-events.js';
 import {createHmac} from 'node:crypto';
@@ -60,6 +60,22 @@ test('cancel targets only the selected review and requires matching confirmation
   await assert.rejects(()=>cancelCoachReview(c,requestId,async()=>Response.json({service,...reply})),/did not confirm/);
  }
  await assert.rejects(()=>cancelCoachReview(c,requestId,async()=>{throw Error('offline');}),/Could not reach/);
+});
+test('clear targets only the completed review and rejects fallback deletion responses',async()=>{
+ const c={url:'https://review.example.workers.dev',token:'a'.repeat(64)},requestId='00000000-0000-4000-8000-000000000008';
+ const service='fuel-and-flow-coach-v1';
+ assert.equal(await clearCoachReview(c,requestId,async(url,init)=>{
+  assert.equal(url,c.url+'/device/review/clear');
+  assert.equal(init.method,'DELETE');
+  assert.deepEqual(JSON.parse(init.body),{requestId});
+  assert.equal(init.headers.Authorization,'Bearer '+c.token);
+  return Response.json({service,cleared:true,requestId});
+ }),true);
+ assert.equal(await clearCoachReview(c,requestId,async()=>Response.json({service,code:'review-not-completed'},{status:409})),false);
+ await assert.rejects(()=>clearCoachReview(c,requestId,async()=>new Response('',{status:404})),/Update your.*Worker to clear/);
+ for(const reply of [{cleared:true},{cleared:true,requestId:'different'},{cancelled:true,requestId}]){
+  await assert.rejects(()=>clearCoachReview(c,requestId,async()=>Response.json({service,...reply})),/did not confirm/);
+ }
 });
 test('event webhook uses exact verified origin and signs ID-only payload',async()=>{
  const url='https://chatgpt.com/mcp-events/test', key=Buffer.alloc(32,7),secret='whsec_'+key.toString('base64');
