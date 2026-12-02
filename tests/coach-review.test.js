@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {connectedReview,reviewWindow} from '../coach-review.js';
 import {coachReviewRequest} from '../coach-connection.js';
 import {emptyState,freshDay} from '../core.js';
-import {reviewCallback,reviewSecret,reviewEventPayload,signedReviewWebhook} from '../coach-bridge/review-events.js';
+import {reviewCallback,reviewCallbackTraceOrigin,reviewSecret,reviewEventPayload,signedReviewWebhook} from '../coach-bridge/review-events.js';
 import {createHmac} from 'node:crypto';
 
 const at=new Date('2026-12-02T15:00:00Z'), date='2026-12-02';
@@ -59,4 +59,12 @@ test('event webhook uses exact verified origin and signs ID-only payload',async(
   assert.doesNotMatch(init.body,/DO NOT SEND|2026-12-02.*date/);
   return new Response(null,{status:202});
  });
+});
+
+
+test('review setup logs disclose only a permitted origin, never paths or values',()=>{
+ assert.equal(reviewCallbackTraceOrigin('https://api.openai.com/private-path?secret=private'), 'https://api.openai.com');
+ assert.equal(reviewCallbackTraceOrigin('https://private.example.com/private-path'), 'not-allowed');
+ assert.equal(reviewCallbackTraceOrigin('https://user:secret@chatgpt.com/private'), 'not-allowed');
+ assert.equal(reviewCallbackTraceOrigin(undefined), 'missing');
 });

@@ -1,6 +1,6 @@
 import {OAuthProvider} from '@cloudflare/workers-oauth-provider';
 import {parsePlan, validDate, weekStart, range} from '../core.js';
-import {reviewEvent,reviewCallback,reviewSecret,reviewSubscriptionId,signedReviewWebhook,reviewEventPayload} from './review-events.js';
+import {reviewEvent,reviewCallback,reviewCallbackTraceOrigin,reviewSecret,reviewSubscriptionId,signedReviewWebhook,reviewEventPayload} from './review-events.js';
 
 const DAY=86400000, LIMIT=192*1024, SCOPE='fuel:coach';
 const CHATGPT_CLIENT='https://chatgpt.com/oauth/client.json';
@@ -94,36 +94,50 @@ export class CoachState{
   const key='review-subscription';
   if(path==='/review-subscription-revoke'){await this.storage.delete(key);await this.scheduleReviewCleanup();return json({});}
   const p=await req.json();
-  if(p?.name!==reviewEvent.name||Array.isArray(p.arguments)||(p.arguments!=null&&(typeof p.arguments!=='object'||Object.keys(p.arguments).length!==0)))return json({code:-32602,message:'Invalid review event parameters.'},400);
-  const url=reviewCallback(p.delivery?.url,this.env.REVIEW_CALLBACK_ORIGIN);
-  if(!url)return json({code:-32015,message:'Callback endpoint not allowed',data:{reason:'callback_not_allowed'}},400);
+  const operation=path==='/review-unsubscribe'?'unsubscribe':'subscribe';
+  const allowedOrigin=this.env.REVIEW_CALLBACK_ORIGIN||'https://chatgpt.com';
+  const trace=(step,status)=>{
+   const origin=reviewCallbackTraceOrigin(p?.delivery?.url);
+   console.log('[review-setup] '+operation+' '+step+' origin='+origin+(Number.isInteger(status)?' http='+status:''));
+  };
+  if(p?.name!==reviewEvent.name||Array.isArray(p.arguments)||(p.arguments!=null&&(typeof p.arguments!=='object'||Object.keys(p.arguments).length!==0))){
+   trace('invalid-parameters');return json({code:-32602,message:'Invalid review event parameters.'},400);
+  }
+  const url=reviewCallback(p.delivery?.url,allowedOrigin);
+  if(!url){trace('callback-not-allowed');return json({code:-32015,message:'Callback endpoint not allowed',data:{reason:'callback_not_allowed'}},400);}
   const id=await reviewSubscriptionId(url),old=await this.storage.get(key);
-  if(path==='/review-unsubscribe'){
-   if(old?.id===id){await this.storage.delete(key);await this.scheduleReviewCleanup();}
+  if(operation==='unsubscribe'){
+   if(old?.id===id){await this.storage.delete(key);await this.scheduleReviewCleanup();trace('removed');}
+   else trace('no-match');
    return json({});
   }
-  if(p.delivery?.mode!=='webhook'||!reviewSecret(p.delivery.secret))return json({code:-32602,message:'A valid signed webhook is required.'},400);
+  if(p.delivery?.mode!=='webhook'){trace('invalid-mode');return json({code:-32602,message:'A valid signed webhook is required.'},400);}
+  if(!reviewSecret(p.delivery.secret)){trace('invalid-signing-secret');return json({code:-32602,message:'A valid signed webhook is required.'},400);}
   const max=7*DAY,ttl=p.ttlMs==null?max:p.ttlMs;
-  if(!Number.isSafeInteger(ttl)||ttl<=0)return json({code:-32602,message:'Invalid subscription lifetime.'},400);
-  const generation=this.env.AUTH_GENERATION||'1',now=Date.now();
-  if(old?.expires>now&&old.generation===generation&&old.id!==id)return json({code:-32602,message:'Stop the previous Fuel & Flow review task before enabling another.'},409);
+  if(!Number.isSafeInteger(ttl)||ttl<=0){trace('invalid-lifetime');return json({code:-32602,message:'Invalid subscription lifetime.'},400);}
+  const generation=this.env.AUTH_GENERATION||'1',now=Date.now(), conflict=()=>json({code:-32602,message:'Stop the previous Fuel & Flow review task before enabling another.'},409);
+  if(old?.expires>now&&old.generation===generation&&old.id!==id){trace('existing-subscription');return conflict();}
   const sub={id,url,secret:p.delivery.secret,expires:now+Math.min(max,ttl),generation};
   if(old?.id!==id||old.secret!==sub.secret||old.generation!==generation||old.expires<=now){
-   const challenge=crypto.randomUUID();
+   const challenge=crypto.randomUUID(), failure=()=>json({code:-32015,message:'Could not verify ChatGPT callback',data:{reason:'challenge_failed'}},400);
+   let result;
+   try{result=await signedReviewWebhook(sub,'verify-'+challenge,{type:'verification',challenge});}
+   catch{trace('challenge-transport-failed');return failure();}
+   if(!result.ok){trace('challenge-http-rejected',result.status);return failure();}
    try{
-    const result=await signedReviewWebhook(sub,'verify-'+challenge,{type:'verification',challenge});
-    const echoed=result.ok?JSON.parse(await bounded(result)).challenge:null;
+    const echoed=JSON.parse(await bounded(result)).challenge;
     const a=new TextEncoder().encode(challenge), b=new TextEncoder().encode(typeof echoed==='string'?echoed:'');
-    if(a.length!==b.length||!crypto.subtle.timingSafeEqual(a,b))throw Error('Challenge failed');
-   }catch{return json({code:-32015,message:'Could not verify ChatGPT callback',data:{reason:'challenge_failed'}},400);}
+    if(a.length!==b.length||!crypto.subtle.timingSafeEqual(a,b)){trace('challenge-mismatch');return failure();}
+   }catch{trace('challenge-response-invalid');return failure();}
   }
   const saved=await this.storage.transaction(async tx=>{
    const winner=await tx.get(key);
    if(winner?.expires>Date.now()&&winner.generation===generation&&winner.id!==id)return false;
    await tx.put(key,sub);return true;
   });
-  if(!saved)return json({code:-32602,message:'Stop the previous Fuel & Flow review task before enabling another.'},409);
+  if(!saved){trace('existing-subscription');return conflict();}
   await this.scheduleReviewCleanup();
+  trace('accepted');
   return json({id,refreshBefore:new Date(sub.expires).toISOString(),cursor:null,truncated:false});
  }
  async fetch(req){
