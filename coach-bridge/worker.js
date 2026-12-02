@@ -3,6 +3,8 @@ import {parsePlan, validDate, weekStart, range} from '../core.js';
 import {reviewEvent,reviewCallback,reviewCallbackTraceOrigin,reviewSecret,reviewSubscriptionId,signedReviewWebhook,reviewEventPayload} from './review-events.js';
 
 const DAY=86400000, LIMIT=192*1024, SCOPE='fuel:coach';
+const REVIEW_CANCEL='/device/review/cancel';
+const reviewId=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const CHATGPT_CLIENT='https://chatgpt.com/oauth/client.json';
 const CALLBACK='https://chatgpt.com/connector_platform_oauth_redirect';
 const BASE={'cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer'};
@@ -38,7 +40,7 @@ export class CoachState{
   for(const delay of [0,1200,2800]){
    if(delay)await new Promise(resolve=>setTimeout(resolve,delay));
    const [current,active]=await Promise.all([this.storage.get('review'),this.storage.get('review-subscription')]);
-   if(current?.id!==record.id||current.result||active?.id!==sub.id||active.secret!==sub.secret||active.expires<=Date.now()||!reviewCallback(active.url,this.env.REVIEW_CALLBACK_ORIGIN))return;
+   if(current?.id!==record.id||current.result||current.expires<=Date.now()||active?.id!==sub.id||active.secret!==sub.secret||active.expires<=Date.now()||!reviewCallback(active.url,this.env.REVIEW_CALLBACK_ORIGIN))return;
    try{
     const response=await signedReviewWebhook(active,event.eventId,event);
     if(response.ok){await this.reviewDelivery(record.id,'accepted');return;}
@@ -52,13 +54,25 @@ export class CoachState{
  }
  async reviewRoute(path,req){
   const key='review';
-  let current=await this.storage.get(key);
-  if(current?.expires<=Date.now())current=null;
+  if(path===REVIEW_CANCEL){
+   if(req.method!=='DELETE')return reply({error:'Method not allowed.'},405);
+   let p;try{p=JSON.parse(await bounded(req));}catch{return reply({error:'Invalid review request ID.'},400);}
+   if(typeof p?.requestId!=='string'||!reviewId.test(p.requestId))return reply({error:'Invalid review request ID.'},400);
+   const cancelled=await this.storage.transaction(async tx=>{
+    const x=await tx.get(key);
+    if(x?.id!==p.requestId||x.expires<=Date.now()||x.result)return false;
+    await tx.delete(key);return true;
+   });
+   if(!cancelled)return reply({code:'review-not-pending'},409);
+   await this.scheduleReviewCleanup();
+   return reply({cancelled:true,requestId:p.requestId});
+  }
   if(path==='/device/review'){
    if(req.method==='GET'){
-    const sub=await this.storage.get('review-subscription');
+    const [record,sub]=await Promise.all([this.storage.get(key),this.storage.get('review-subscription')]);
+    const current=record?.expires>Date.now()?record:null;
     const automatic=!!sub&&sub.expires>Date.now()&&sub.generation===(this.env.AUTH_GENERATION||'1')&&!!reviewCallback(sub.url,this.env.REVIEW_CALLBACK_ORIGIN);
-    return reply({automatic,review:current?{requestId:current.id,period:current.period,date:current.date,from:current.from,to:current.to,sample:current.sample,delivery:current.delivery,expiresAt:new Date(current.expires).toISOString(),result:current.result}:null});
+    return reply({automatic,canCancel:true,review:current?{requestId:current.id,period:current.period,date:current.date,from:current.from,to:current.to,sample:current.sample,delivery:current.delivery,expiresAt:new Date(current.expires).toISOString(),result:current.result}:null});
    }
    if(req.method==='DELETE'){await this.storage.delete(key);await this.scheduleReviewCleanup();return reply({cleared:true});}
    if(req.method==='PUT'){
@@ -74,7 +88,8 @@ export class CoachState{
   }
   let args;try{args=JSON.parse(await bounded(req));}catch{return json({error:'Invalid request.'},400);}
   if(path==='/review-read'){
-   if(!current||!args||typeof args!=='object'||Array.isArray(args)||(args.requestId!==undefined&&current.id!==args.requestId))return json({error:'No matching active review request. Ask the owner to request a review from Fuel & Flow.'},404);
+   const current=await this.storage.get(key);
+   if(!current||current.expires<=Date.now()||!args||typeof args!=='object'||Array.isArray(args)||(args.requestId!==undefined&&current.id!==args.requestId))return json({error:'No matching active review request. Ask the owner to request a review from Fuel & Flow.'},404);
    const {id,period,date,from,to,sample,prompt}=current;
    return json({requestId:id,period,date,from,to,sample,prompt});
   }
@@ -142,7 +157,7 @@ export class CoachState{
  }
  async fetch(req){
   const path=new URL(req.url).pathname;
-  if(['/device/review','/review-read','/review-stage'].includes(path))return this.reviewRoute(path,req);
+  if(['/device/review',REVIEW_CANCEL,'/review-read','/review-stage'].includes(path))return this.reviewRoute(path,req);
   if(['/review-subscribe','/review-unsubscribe','/review-subscription-revoke'].includes(path))return this.subscriptionRoute(path,req);
   let x=await this.storage.get('request');
   if(x?.expires<=Date.now()){await this.storage.delete('request');x=null;}
@@ -210,7 +225,7 @@ const mcp={
 const allowedRequest=r=>r.clientId===CHATGPT_CLIENT&&r.redirectUri===CALLBACK&&r.codeChallengeMethod==='S256';
 const routes={async fetch(req,env){
  const url=new URL(req.url);
- if(['/device','/device/review'].includes(url.pathname)){
+ if(['/device','/device/review',REVIEW_CANCEL].includes(url.pathname)){
   const origin=req.headers.get('origin');
   if(origin!==env.APP_ORIGIN)return json({error:'Origin not allowed'},403);
   const headers={'access-control-allow-origin':origin,vary:'Origin','access-control-allow-headers':'Authorization, Content-Type','access-control-allow-methods':'GET, PUT, DELETE, OPTIONS'};

@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {connectedReview,reviewWindow} from '../coach-review.js';
-import {coachReviewRequest} from '../coach-connection.js';
+import {coachReviewRequest,cancelCoachReview} from '../coach-connection.js';
 import {emptyState,freshDay} from '../core.js';
 import {reviewCallback,reviewCallbackTraceOrigin,reviewSecret,reviewEventPayload,signedReviewWebhook} from '../coach-bridge/review-events.js';
 import {createHmac} from 'node:crypto';
@@ -43,6 +43,23 @@ test('review uses separated device route without exposing credential in URL',asy
  assert.equal(request.init.headers.Authorization,'Bearer '+token);
  assert.equal(request.init.redirect,'error');
  await assert.rejects(()=>coachReviewRequest(c,'GET',null,async()=>new Response('',{status:404})),/Update your/);
+});
+test('cancel targets only the selected review and requires matching confirmation',async()=>{
+ const c={url:'https://review.example.workers.dev',token:'a'.repeat(64)},requestId='00000000-0000-4000-8000-000000000001';
+ const service='fuel-and-flow-coach-v1';
+ assert.equal(await cancelCoachReview(c,requestId,async(url,init)=>{
+  assert.equal(url,c.url+'/device/review/cancel');
+  assert.equal(init.method,'DELETE');
+  assert.deepEqual(JSON.parse(init.body),{requestId});
+  assert.equal(init.headers.Authorization,'Bearer '+c.token);
+  return Response.json({service,cancelled:true,requestId});
+ }),true);
+ assert.equal(await cancelCoachReview(c,requestId,async()=>Response.json({service,code:'review-not-pending'},{status:409})),false);
+ await assert.rejects(()=>cancelCoachReview(c,requestId,async()=>new Response('',{status:404})),/Update your.*Worker to cancel/);
+ for(const reply of [{cleared:true},{cancelled:true,requestId:'different'},{cancelled:false,requestId}]){
+  await assert.rejects(()=>cancelCoachReview(c,requestId,async()=>Response.json({service,...reply})),/did not confirm/);
+ }
+ await assert.rejects(()=>cancelCoachReview(c,requestId,async()=>{throw Error('offline');}),/Could not reach/);
 });
 test('event webhook uses exact verified origin and signs ID-only payload',async()=>{
  const url='https://chatgpt.com/mcp-events/test', key=Buffer.alloc(32,7),secret='whsec_'+key.toString('base64');
