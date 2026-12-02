@@ -9,6 +9,7 @@ const client='https://chatgpt.com/oauth/client.json', callback='https://chatgpt.
 const deviceKey='a'.repeat(64), connectKey='b'.repeat(64);
 test('real Worker runtime: OAuth consent/PKCE, sharing, safe draft staging, retrieval and clearing',async()=>{
  const webhook='https://chatgpt.com/mcp-events/test', key=Buffer.alloc(32,5), delivered=[];
+ let verificationStatus=403;
  execFileSync('node_modules/.bin/esbuild',['worker.js','--bundle','--format=esm','--external:cloudflare:workers','--outfile=dist/test-worker.mjs']);
  const mf=new Miniflare(await convertV4MiniflareOptions({compatibilityDate:'2026-11-29',compatibilityFlags:['global_fetch_strictly_public'],modules:true,scriptPath:'dist/test-worker.mjs',
   bindings:{APP_ORIGIN:app,MCP_RESOURCE:mcp,DEVICE_KEY:deviceKey,CONNECT_KEY:connectKey},kvNamespaces:['OAUTH_KV'],durableObjects:{COACH:{className:'CoachState',useSQLite:true}},
@@ -16,7 +17,7 @@ test('real Worker runtime: OAuth consent/PKCE, sharing, safe draft staging, retr
    if(req.url===webhook){
     const body=await req.text(),id=req.headers.get('webhook-id'),at=req.headers.get('webhook-timestamp');
     assert.equal(req.headers.get('webhook-signature'),'v1,'+createHmac('sha256',key).update(id+'.'+at+'.'+body).digest('base64'));
-    const data=JSON.parse(body);if(data.type==='verification')return Response.json({challenge:data.challenge});
+    const data=JSON.parse(body);if(data.type==='verification')return verificationStatus===200?Response.json({challenge:data.challenge}):new Response(null,{status:verificationStatus});
     delivered.push(data);return new Response(null,{status:202});
    }
    assert.equal(req.url,client);return Response.json({client_id:client,client_name:'ChatGPT sample',redirect_uris:[callback],grant_types:['authorization_code','refresh_token'],response_types:['code'],token_endpoint_auth_method:'none'});}
@@ -68,6 +69,9 @@ test('real Worker runtime: OAuth consent/PKCE, sharing, safe draft staging, retr
   assert.equal((await call('events/list',{})).events[0].name,'review.requested');
   const args={name:'review.requested',arguments:{},delivery:{mode:'webhook',url:webhook,secret:'whsec_'+key.toString('base64')}};
   assert.equal((await call('events/subscribe',{...args,delivery:{...args.delivery,url:'https://chatgpt.com.evil.test/event'}},true)).code,-32015);
+  assert.equal((await call('events/subscribe',args,true)).data.reason,'challenge_failed');
+  assert.equal((await (await review('GET')).json()).automatic,false);
+  verificationStatus=200;
   const sub=await call('events/subscribe',args);
   assert.match(sub.id,/^ff-review-/);
   assert.equal((await call('events/subscribe',args)).id,sub.id);

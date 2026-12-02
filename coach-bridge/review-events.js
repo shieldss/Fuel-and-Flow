@@ -6,6 +6,15 @@ export const reviewEvent={
  delivery:['webhook'],inputSchema:{type:'object',additionalProperties:false},
  payloadSchema:{type:'object',additionalProperties:false,required:['requestId','sample'],properties:{requestId:{type:'string'},sample:{type:'boolean'}}}
 };
+// Never expose callback paths, queries, tokens, or non-OpenAI hosts in a trace.
+export function reviewCallbackTraceOrigin(raw){
+ if(typeof raw!=='string')return 'missing';
+ try{
+  const u=new URL(raw);
+  if(u.protocol==='https:'&&allowedDomain.test(u.hostname)&&!u.port&&!u.username&&!u.password)return u.origin;
+ }catch{}
+ return 'not-allowed';
+}
 export function reviewCallback(raw,origin='https://chatgpt.com'){
  try{
   const u=new URL(raw);

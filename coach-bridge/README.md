@@ -69,3 +69,13 @@ This one-time event task is the trigger that lets a tap in Fuel & Flow start a C
 If the workspace cannot run MCP event tasks or is waiting for approval, a request can still be returned without copying logs: after requesting the review, ask **@Fuel & Flow to read my latest review request and send the result back**. The app waits for the response in the same place. If ChatGPT asks for action approval, follow your workspace policy; one-click use requires the approved event task and permission to return its result. If callback verification is blocked because ChatGPT uses a different origin, verify the exact OpenAI-owned origin first, then set that HTTPS origin in `REVIEW_CALLBACK_ORIGIN` and redeploy. The default is `https://chatgpt.com`; arbitrary URLs and redirects are not supported. Do not copy a callback URL or signing secret into chat. See [OpenAI's MCP Events guide](https://developers.openai.com/plugins/build/mcp-events).
 
 Each review uses period-specific metrics, without profile name, food or exercise titles, or journal notes. A sample uses only synthetic data. The Worker retains one request and its response for up to 24 hours, separate from the existing meal-plan draft. **Clear shared data** removes both, but not ChatGPT history. To pause automatic processing, stop its event task in ChatGPT. Reconnecting OAuth invalidates the previous event subscription.
+
+### Trace a failed review task setup
+
+If ChatGPT says it couldn't save the task, tail the deployed coach Worker during one sample-only setup attempt:
+
+```sh
+npx wrangler tail fuel-and-flow-coach --format pretty --method POST
+```
+
+Look for lines beginning with `[review-setup]`. These distinguish invalid subscription parameters, a disallowed callback origin, callback challenge errors, and an accepted subscription later removed by ChatGPT. The lines never contain a callback path, signing secret, device key, or request data. Share only those lines, not the full trace. Don't change the trusted origin without verifying it belongs to OpenAI or disable callback verification to make setup pass.
