@@ -386,3 +386,15 @@ Today → Overview shows the selected day’s planned calories, protein, carbs, 
 ## v2.24.15 — Recover provider-expired push subscriptions
 
 An online reopen, resume or Sync now can repair a browser push subscription rejected by the provider and retry a still-eligible meal-gap alert without resetting app data. The existing ten-minute recovery window and quiet hours are unchanged. Requires the updated Fuel & Flow Worker; keep the same keys.
+
+### Liquid Glass theme
+
+Appearance & updates includes Liquid Glass Light, Dark and System, separate
+from the original Glass themes. The optional WebGL2 lenses use the MIT-licensed
+[Liquid Glass engine by Bilal Abdullah Gürşen](https://github.com/bilalgursen/liquid-glass/blob/a8f7f3608a6c4983092f3701b661b8524d1cb525/src/components/liquid-glass/engine.ts).
+The vendored browser module is the pinned TypeScript engine with types removed
+using Node's `stripTypeScriptTypes` in transform mode; see `vendor/liquid-glass.LICENSE.txt`.
+Fuel & Flow keeps its existing native controls and generates a local color texture
+for the refraction (no capture or upload of the UI). Without WebGL2, or with
+reduced transparency or forced colors, it uses CSS only. All assets are local
+and cached for offline use.

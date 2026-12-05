@@ -22,3 +22,16 @@ test('optional web fonts are bundled and precached',()=>{
  assert.equal(new Set(fonts).size,3);
  for(const font of fonts){assert.ok(existsSync(resolve(root,font)));assert.ok(sw.includes("'" + font + "'"));}
 });
+
+test('Liquid Glass can load its optional local engine offline without a CDN',()=>{
+ const root=resolve(import.meta.dirname,'..');
+ const read=name=>readFileSync(resolve(root,name),'utf8');
+ const app=read('app.js'),sw=read('sw.js'),adapter=read('liquid-glass-theme.js');
+ for(const theme of ['liquid-glass','liquid-glass-light','liquid-glass-dark']){
+  assert.ok(app.includes("['"+theme+"','Liquid Glass "));
+ }
+ const engine=adapter.match(/import\('(\.\/vendor\/liquid-glass-engine\.js\?v=[^']+)'\)/)?.[1];
+ assert.ok(engine&&sw.includes("'"+engine+"'"));
+ assert.ok(existsSync(resolve(root,engine.split('?')[0])));
+ assert.match(read('vendor/liquid-glass.LICENSE.txt'),/Copyright \(c\) 2026 Bilal Abdullah/);
+});
