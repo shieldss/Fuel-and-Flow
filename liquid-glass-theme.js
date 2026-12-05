@@ -87,7 +87,7 @@ export function refreshLiquidGlass() {
       shadow:0,shadowSoftness:10,shadowOffset:0,strength:0,color:surface,surface:base,edgeClear:0,
       border:[1,1,1],borderAlpha:dark?.54:.90,borderWidth:1,cursorLight:false,pointerLight:false,
       screenX:x+width/2,screenY:y+height/2,
-      refraction:{paint,refract:1,magnify:0,dispersion:0,blurCenter:0,blurEdge:0,frost:card?.80:hero?.65:.71,
+      refraction:{paint,refract:1,magnify:0,dispersion:0,blurCenter:0,blurEdge:0,frost:card?.46:hero?.65:.71,
        bezel:{depth:Math.min(card?29:23,height*.46),bend:-Math.min(card?50:40,height*.84)*(1+press*.22),split:.18,shine:(dark?.82:.96)+press*.10}},
       tune:{saturation:1.25}};
     }};

@@ -664,13 +664,13 @@ body[data-theme="liquid-glass"] {
  --lg-caustic:color-mix(in srgb,var(--lg-pool-b) 49%,transparent);
  --lg-button-bed:color-mix(in srgb,var(--surface) 87%,var(--lg-pool-a));
  --lg-light:#fffffff0;--lg-shine:#ffffff8e;--lg-button-shadow:#17486e28;
- --lg-button-edge:#345c835e;--lg-card-inner:#4d8ab32e;
+ --lg-button-edge:#345c835e;--lg-card-inner:#4d8ab32e;--lg-card-fill:58%;--lg-card-glint:#ffffff52;
  --lg-danger:#ffe6e6;--lg-danger-ink:#83252e;--lg-danger-edge:#ba5067a0;
  --lg-success:#ddf6e6;--lg-success-ink:#145638;--lg-success-edge:#3c8a5d96;
 }
 body[data-theme="liquid-glass"].dark {
  --lg-light:#ecfaffb8;--lg-shine:#b8e7ff48;--lg-button-shadow:#030c196b;
- --lg-button-edge:#639ec6a6;--lg-card-inner:#8fd1fd35;
+ --lg-button-edge:#639ec6a6;--lg-card-inner:#8fd1fd35;--lg-card-fill:62%;--lg-card-glint:#c1e9ff20;
  --lg-danger:#552c3d;--lg-danger-ink:#ffe0e5;--lg-danger-edge:#f1849a92;
  --lg-success:#163f34;--lg-success-ink:#cafce3;--lg-success-edge:#6ec9958c;
 }
@@ -694,7 +694,29 @@ body[data-theme="liquid-glass"] :is(.section-nav,.nav,.secondary-nav) button {
  border-radius:999px;
 }
 body[data-theme="liquid-glass"] :is(.section-nav,.nav) button {margin-block:1px}
-body[data-theme="liquid-glass"] .text-button:not(.date-control .text-button) {padding-inline:7px}
+body[data-theme="liquid-glass"] .text-button:not(.date-control .text-button) {padding-inline:9px}
+body[data-theme="liquid-glass"] details>summary {padding:10px 12px;line-height:1.4}
+body[data-theme="liquid-glass"] .checkin-inline-trigger {
+ padding:5px 10px;min-height:36px;max-width:100%;border-radius:13px;
+ --lg-bed:color-mix(in srgb,var(--surface) 55%,transparent);
+}
+body[data-theme="liquid-glass"] .checkin-add-trigger {min-height:40px}
+body[data-theme="liquid-glass"] .checkin-highlight {
+ --lg-tile-fill:var(--lime);
+ padding:10px 11px;background:color-mix(in srgb,var(--lg-tile-fill) 48%,transparent);
+}
+body[data-theme="liquid-glass"] .checkin-highlight.checkin-unlogged {
+ --lg-tile-fill:var(--surface);
+}
+body[data-theme="liquid-glass"] .today-checkin-highlights {padding:clamp(14px,3vw,20px)}
+body[data-theme="liquid-glass"] .checkin-weight-split {
+ gap:clamp(7px,2.3vw,12px);
+}
+body[data-theme="liquid-glass"] .checkin-weight-average {padding-inline-start:clamp(7px,2.3vw,12px)}
+body[data-theme="liquid-glass"] .checkin-weight-tile :is(.checkin-value-trigger strong,.checkin-weight-average strong) {
+ font-size:clamp(16px,4.6vw,21px);
+ white-space:nowrap;
+}
 body[data-theme="liquid-glass"] :is(.section-nav,.nav,.secondary-nav) button.active,
 body[data-theme="liquid-glass"] :is(button,a.btn).btn:not(.secondary,.soft,.danger,.meal-logged,.exercise-done,.exercise-tile),
 body[data-theme="liquid-glass"] :is(button[aria-pressed="true"],.daybtn.active,.filter-row button.active) {
@@ -731,20 +753,23 @@ body[data-theme="liquid-glass"] :is(.card,.overview-macros,dialog,.destination-c
  background:
   radial-gradient(ellipse 95% 48% at 100% -8%,var(--lg-cut),transparent 67%),
   radial-gradient(ellipse 56% 36% at -5% 104%,var(--lg-caustic),transparent),
-  linear-gradient(157deg,var(--lg-shine),transparent 35%,transparent 85%,var(--lg-cut)),
-  color-mix(in srgb,var(--surface) 92%,transparent);
+  linear-gradient(157deg,var(--lg-card-glint),transparent 35%,transparent 85%,var(--lg-cut)),
+  color-mix(in srgb,var(--surface) var(--lg-card-fill),transparent);
  border-color:var(--lg-edge);
  box-shadow:inset 0 1px var(--lg-light),inset 0 -2px 8px var(--lg-card-inner),inset 0 0 0 1px var(--lg-card-inner),var(--shadow);
 }
 body[data-theme="liquid-glass"] dialog {background-color:var(--surface)}
 body[data-theme="liquid-glass"] .liquid-optic {position:relative;isolation:isolate}
 body[data-theme="liquid-glass"] .liquid-optic[data-liquid-lens="ready"]>.liquid-lens {opacity:.8}
+body[data-theme="liquid-glass"] :is(.card,.overview-macros).liquid-optic[data-liquid-lens="ready"]>.liquid-lens {opacity:.26}
 body[data-theme="liquid-glass"] button.liquid-optic[data-liquid-lens="ready"]>.liquid-lens {opacity:.72}
 @media (prefers-reduced-transparency:reduce), (forced-colors:active) {
  body[data-theme="liquid-glass"] :is(button,input[type="button"],input[type="submit"],input[type="reset"],a.btn,a.text-button,[role="button"],details>summary) {
   background-color:var(--lg-bed,var(--surface));background-image:none!important;box-shadow:inset 0 0 0 1px var(--line);
  }
  body[data-theme="liquid-glass"] :is(.card,.overview-macros,dialog,.destination-card) {background:var(--surface);backdrop-filter:none}
+ body[data-theme="liquid-glass"] .checkin-highlight {background:var(--lg-tile-fill)}
+ body[data-theme="liquid-glass"] .checkin-inline-trigger {background-color:var(--surface)}
 }
 @media (prefers-reduced-motion:reduce) {
  body[data-theme="liquid-glass"] :is(button,input[type="button"],input[type="submit"],input[type="reset"],a.btn,a.text-button,[role="button"],details>summary) {
