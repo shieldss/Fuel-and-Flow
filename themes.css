@@ -635,7 +635,7 @@ body[data-theme="liquid-glass"] :is(.section-nav,.nav) button.active {
  position:relative;isolation:isolate;border-radius:999px;background:var(--lime);color:var(--green);
  box-shadow:inset 0 1px var(--lg-rim),inset 0 0 0 1px var(--lg-edge);
 }
-body[data-theme="liquid-glass"] :is(.app-header,.section-nav button,.nav button)[data-liquid-lens="ready"] {background:var(--surface)}
+body[data-theme="liquid-glass"] .app-header[data-liquid-lens="ready"] {background:var(--surface)}
 body[data-theme="liquid-glass"] .liquid-lens {position:absolute;z-index:-1;border-radius:inherit;pointer-events:none}
 body[data-theme="liquid-glass"] :is(.btn,.iconbtn):not(.danger):active {scale:.98}
 body[data-theme="liquid-glass"] .plan-week-control {min-width:0}
@@ -656,4 +656,107 @@ body[data-theme="liquid-glass"] .plan-week-control {min-width:0}
 }
 @media (prefers-reduced-motion:reduce) {
  body[data-theme="liquid-glass"] :is(.btn,.iconbtn):active {scale:none}
+}
+
+/* Turn the Liquid Glass finish up without replacing any native control. */
+body[data-theme="liquid-glass"] {
+ --lg-cut:color-mix(in srgb,var(--lg-pool-a) 44%,transparent);
+ --lg-caustic:color-mix(in srgb,var(--lg-pool-b) 49%,transparent);
+ --lg-button-bed:color-mix(in srgb,var(--surface) 87%,var(--lg-pool-a));
+ --lg-light:#fffffff0;--lg-shine:#ffffff8e;--lg-button-shadow:#17486e28;
+ --lg-button-edge:#345c835e;--lg-card-inner:#4d8ab32e;
+ --lg-danger:#ffe6e6;--lg-danger-ink:#83252e;--lg-danger-edge:#ba5067a0;
+ --lg-success:#ddf6e6;--lg-success-ink:#145638;--lg-success-edge:#3c8a5d96;
+}
+body[data-theme="liquid-glass"].dark {
+ --lg-light:#ecfaffb8;--lg-shine:#b8e7ff48;--lg-button-shadow:#030c196b;
+ --lg-button-edge:#639ec6a6;--lg-card-inner:#8fd1fd35;
+ --lg-danger:#552c3d;--lg-danger-ink:#ffe0e5;--lg-danger-edge:#f1849a92;
+ --lg-success:#163f34;--lg-success-ink:#cafce3;--lg-success-edge:#6ec9958c;
+}
+body[data-theme="liquid-glass"] :is(button,input[type="button"],input[type="submit"],input[type="reset"],a.btn,a.text-button,[role="button"],details>summary) {
+ --lg-bed:var(--lg-button-bed);
+ --lg-stroke:var(--lg-button-edge);
+ --lg-text:var(--ink);
+ --theme-on-primary:var(--lg-text);
+ color:var(--lg-text);
+ background-color:var(--lg-bed);
+ background-image:
+  radial-gradient(ellipse at 79% -15%,var(--lg-shine),transparent 64%),
+  linear-gradient(167deg,var(--lg-shine),transparent 28%,transparent 75%,var(--lg-caustic)),
+  linear-gradient(110deg,var(--lg-cut),transparent 40%,transparent 77%,var(--lg-cut));
+ box-shadow:inset 0 1px var(--lg-light),inset 0 -2px 4px var(--lg-cut),inset 0 0 0 1px var(--lg-stroke),0 3px 8px var(--lg-button-shadow);
+ border-radius:var(--theme-control-radius);
+ transition:scale .24s cubic-bezier(.22,1.5,.36,1),box-shadow .18s ease,filter .18s ease;
+}
+body[data-theme="liquid-glass"] :is(.section-nav,.nav,.secondary-nav) button {
+ border-radius:999px;
+}
+body[data-theme="liquid-glass"] :is(.section-nav,.nav) button {margin-block:1px}
+body[data-theme="liquid-glass"] .text-button:not(.date-control .text-button) {padding-inline:7px}
+body[data-theme="liquid-glass"] :is(.section-nav,.nav,.secondary-nav) button.active,
+body[data-theme="liquid-glass"] :is(button,a.btn).btn:not(.secondary,.soft,.danger,.meal-logged,.exercise-done,.exercise-tile),
+body[data-theme="liquid-glass"] :is(button[aria-pressed="true"],.daybtn.active,.filter-row button.active) {
+ --lg-bed:var(--lime);--lg-text:var(--green);--lg-stroke:var(--green);
+ color:var(--lg-text);
+ background-color:var(--lg-bed);
+ box-shadow:inset 0 1px var(--lg-light),inset 0 -3px 8px var(--lg-cut),inset 0 0 0 1px var(--lg-stroke),0 4px 9px var(--lg-button-shadow);
+}
+body[data-theme="liquid-glass"] :is(.danger,.swipe-delete) {
+ --lg-bed:var(--lg-danger);--lg-text:var(--lg-danger-ink);--lg-stroke:var(--lg-danger-edge);
+}
+body[data-theme="liquid-glass"] :is(.meal-logged,.exercise-done,.exercise-tile.logged) {
+ --lg-bed:var(--lg-success);--lg-text:var(--lg-success-ink);--lg-stroke:var(--lg-success-edge);
+}
+body[data-theme="liquid-glass"] :is(.danger,.swipe-delete,.meal-logged,.exercise-done,.exercise-tile.logged):is(button,a.btn) {
+ color:var(--lg-text);background-color:var(--lg-bed);
+}
+body[data-theme="liquid-glass"] :is(button,.btn,.text-button,[role="button"],details>summary):focus-visible {
+ outline:2px solid var(--green);outline-offset:2px;
+}
+body[data-theme="liquid-glass"] :is(.section-nav,.nav) button:focus-visible {outline-offset:-3px}
+body[data-theme="liquid-glass"] :is(button,input[type="button"],input[type="submit"],input[type="reset"]):disabled,
+body[data-theme="liquid-glass"] [aria-disabled="true"] {opacity:.55;box-shadow:inset 0 0 0 1px var(--line);filter:none;scale:none}
+body[data-theme="liquid-glass"] :is(button,a.btn,a.text-button,[role="button"],details>summary):not(:disabled,[aria-disabled="true"]):active {
+ scale:.965;filter:brightness(1.09);
+}
+@media (hover:hover) {
+ body[data-theme="liquid-glass"] :is(button,a.btn,a.text-button,[role="button"],details>summary):not(:disabled,[aria-disabled="true"]):hover {
+  filter:brightness(1.07);
+ }
+}
+body[data-theme="liquid-glass"] :is(.card,.overview-macros,dialog,.destination-card) {
+ background:
+  radial-gradient(ellipse 95% 48% at 100% -8%,var(--lg-cut),transparent 67%),
+  radial-gradient(ellipse 56% 36% at -5% 104%,var(--lg-caustic),transparent),
+  linear-gradient(157deg,var(--lg-shine),transparent 35%,transparent 85%,var(--lg-cut)),
+  color-mix(in srgb,var(--surface) 92%,transparent);
+ border-color:var(--lg-edge);
+ box-shadow:inset 0 1px var(--lg-light),inset 0 -2px 8px var(--lg-card-inner),inset 0 0 0 1px var(--lg-card-inner),var(--shadow);
+}
+body[data-theme="liquid-glass"] dialog {background-color:var(--surface)}
+body[data-theme="liquid-glass"] .liquid-optic {position:relative;isolation:isolate}
+body[data-theme="liquid-glass"] .liquid-optic[data-liquid-lens="ready"]>.liquid-lens {opacity:.8}
+body[data-theme="liquid-glass"] button.liquid-optic[data-liquid-lens="ready"]>.liquid-lens {opacity:.72}
+@media (prefers-reduced-transparency:reduce), (forced-colors:active) {
+ body[data-theme="liquid-glass"] :is(button,input[type="button"],input[type="submit"],input[type="reset"],a.btn,a.text-button,[role="button"],details>summary) {
+  background:var(--lg-bed,var(--surface));box-shadow:inset 0 0 0 1px var(--line);
+ }
+ body[data-theme="liquid-glass"] :is(.card,.overview-macros,dialog,.destination-card) {background:var(--surface);backdrop-filter:none}
+}
+@media (prefers-reduced-motion:reduce) {
+ body[data-theme="liquid-glass"] :is(button,input[type="button"],input[type="submit"],input[type="reset"],a.btn,a.text-button,[role="button"],details>summary) {
+  transition:none;
+ }
+ body[data-theme="liquid-glass"] :is(button,a.btn,a.text-button,[role="button"],details>summary):not(:disabled,[aria-disabled="true"]):active {scale:none}
+}
+
+/* Inset cards retain their semantic status colors beneath the polished edge. */
+@media not (prefers-reduced-transparency:reduce) {
+ @media not (forced-colors:active) {
+  body[data-theme="liquid-glass"] :is(.fuel-event-card,.goal-profile-card,.overview-macro) {
+   background-image:linear-gradient(155deg,var(--lg-shine),transparent 33%,transparent 82%,var(--lg-cut));
+   box-shadow:inset 0 1px var(--lg-rim),inset 0 0 0 1px var(--lg-card-inner);
+  }
+ }
 }

@@ -390,7 +390,8 @@ An online reopen, resume or Sync now can repair a browser push subscription reje
 ### Liquid Glass theme
 
 Appearance & updates includes Liquid Glass Light, Dark and System, separate
-from the original Glass themes. The optional WebGL2 lenses use the MIT-licensed
+from the original Glass themes. Every button and card gets the glass treatment. The optional WebGL2 lenses on
+selected controls and prominent cards use the MIT-licensed
 [Liquid Glass engine by Bilal Abdullah Gürşen](https://github.com/bilalgursen/liquid-glass/blob/a8f7f3608a6c4983092f3701b661b8524d1cb525/src/components/liquid-glass/engine.ts).
 The vendored browser module is the pinned TypeScript engine with types removed
 using Node's `stripTypeScriptTypes` in transform mode; see `vendor/liquid-glass.LICENSE.txt`.
