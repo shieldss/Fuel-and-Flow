@@ -403,3 +403,7 @@ and cached for offline use.
 ### Hydration pacing
 
 Today → Timeline adds cumulative hydration checkpoints scaled to the daily hydration goal. Timed BJJ sessions move the pre-class and post-class checkpoints, including date-specific edits. Today → Overview shows how much fluid is logged against the last due checkpoint and when the next one is due. Quick logging and the drink log are shared, so drinks are counted once. Untimed fluids contribute to the daily total, not a specific time. The guide can be turned off under **More → Daily goals → Hydration & energy goals**. No new meal-plan JSON fields are needed.
+
+### Optional private device sync
+
+The app is local-first and needs no account. Owners who run their own Cloudflare Worker can enable encrypted cross-device sync from **More → Backups & data**. See the [private sync setup guide](sync-worker/README.md). This is separate from the optional ChatGPT and push-notification connections.

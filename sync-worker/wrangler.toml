@@ -1,0 +1,19 @@
+name = "fuel-and-flow-private-sync"
+main = "worker.js"
+compatibility_date = "2026-11-29"
+workers_dev = true
+preview_urls = false
+
+[observability]
+enabled = false
+
+[vars]
+APP_ORIGIN = "https://shieldss.github.io"
+
+[[durable_objects.bindings]]
+name = "SYNC"
+class_name = "SyncOwner"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["SyncOwner"]
