@@ -273,3 +273,10 @@
 .review-connection-status.is-disconnected { color: var(--green); text-decoration: underline; text-underline-offset: .15em; }
 .review-connection-dot { inline-size: .52rem; block-size: .52rem; border-radius: 50%; background: #c93b4d; }
 .is-connected .review-connection-dot { background: #1b9857; }
+
+.hydration-pacing{margin:0 0 12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;color:var(--text);background:var(--bg)}
+.hydration-pacing strong{font-size:.9rem}
+.hydration-pacing p{margin:4px 0 0;font-size:.8rem;line-height:1.45}
+.hydration-pacing.hydration-behind{border-inline-start:4px solid var(--fuel-amber-line,#ca8623);border-block-start-color:var(--fuel-amber-line,#ca8623)}
+.hydration-checkpoint .fuel-event-card h3{margin-block:5px}
+.hydration-checkpoint .fuel-event-card p{margin-block:4px}

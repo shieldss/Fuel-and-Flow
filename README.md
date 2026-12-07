@@ -399,3 +399,7 @@ Fuel & Flow keeps its existing native controls and generates a local color textu
 for the refraction (no capture or upload of the UI). Without WebGL2, or with
 reduced transparency or forced colors, it uses CSS only. All assets are local
 and cached for offline use.
+
+### Hydration pacing
+
+Today → Timeline adds cumulative hydration checkpoints scaled to the daily hydration goal. Timed BJJ sessions move the pre-class and post-class checkpoints, including date-specific edits. Today → Overview shows how much fluid is logged against the last due checkpoint and when the next one is due. Quick logging and the drink log are shared, so drinks are counted once. Untimed fluids contribute to the daily total, not a specific time. The guide can be turned off under **More → Daily goals → Hydration & energy goals**. No new meal-plan JSON fields are needed.
