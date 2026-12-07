@@ -41,6 +41,10 @@ export function mergeRecords(base,local,remote,prefer=null){
   if(sameValue(l,r))return l;
   if(sameValue(l,b))return r;
   if(sameValue(r,b))return l;
+  // Independently created plans for the same date must not silently concatenate meals.
+  if(b===undefined&&path.length===2&&path[0]==='plans'&&object(l)&&object(r)){
+   conflicts.push({path,local:l,cloud:r});return prefer==='cloud'?r:l;
+  }
   if((b===undefined||object(b))&&object(l)&&object(r)){
    const root=b??{};
    const names=new Set([...Object.keys(l),...Object.keys(r),...Object.keys(root)]);

@@ -3,8 +3,9 @@ import {WEEKLY_PATH,WEEKLY_TTL,WEEKLY_LEASE,validateWeeklySnapshot,weeklyContext
 import {parsePlan, validDate, weekStart, range} from '../core.js';
 import {reviewEvent,reviewCallback,reviewCallbackTraceOrigin,reviewSecret,reviewSubscriptionId,signedReviewWebhook,reviewEventPayload} from './review-events.js';
 
-const WEEKLY_DATA='weekly-snapshot', WEEKLY_CONSENT='weekly-consent';
-const EXPIRING=['request','review','review-subscription',WEEKLY_DATA];
+const WEEKLY_DATA='weekly-snapshot', WEEKLY_CONSENT='weekly-consent', WEEKLY_PLAN='weekly-plan';
+const weeklyPlanId=/^weekly-(\d{4}-\d{2}-\d{2})-([a-f0-9]{64})$/;
+const EXPIRING=['request','review','review-subscription',WEEKLY_DATA,WEEKLY_PLAN];
 const DAY=86400000, LIMIT=192*1024, SCOPE='fuel:coach';
 const REVIEW_CANCEL='/device/review/cancel', REVIEW_CLEAR='/device/review/clear';
 const reviewId=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -159,13 +160,58 @@ export class CoachState{
   trace('accepted');
   return json({id,refreshBefore:new Date(sub.expires).toISOString(),cursor:null,truncated:false});
  }
+ async weeklyPlanTicket(monday,consent){
+  const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(this.env.DEVICE_KEY),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+  const sig=await crypto.subtle.sign('HMAC',key,new TextEncoder().encode('weekly-plan-v1|'+monday+'|'+consent.lease+'|'+consent.generation));
+  return `weekly-${monday}-${[...new Uint8Array(sig)].map(c=>c.toString(16).padStart(2,'0')).join('')}`;
+ }
+ async stageWeeklyPlan(args){
+  const [id,monday,signature]=weeklyPlanId.exec(args.requestId),generation=this.env.AUTH_GENERATION||'1';
+  let parsed;try{parsed=parsePlan(JSON.stringify(args.plan),monday);}catch{return json({error:'Plan must match the exact requested week and seven-day schema.'},400);}
+  const plan={schemaVersion:1,weekStart:monday,days:Object.entries(parsed).map(([date,value])=>({date,...value}))};
+  const response=await this.storage.transaction(async tx=>{
+   const [consent,record,current]=await Promise.all([tx.get(WEEKLY_CONSENT),tx.get(WEEKLY_DATA),tx.get(WEEKLY_PLAN)]);
+   if(!consent?.autoPlan||consent.generation!==generation||record?.generation!==generation||!weeklyContext(record,monday).available)return json({error:'Automatic delivery is off or the weekly context expired.'},409);
+   const expected=(await this.weeklyPlanTicket(monday,consent)).slice(-64);
+   if(!own(signature,expected))return json({error:'No matching weekly delivery request.'},409);
+   if(current?.id===id&&current.expires>Date.now())return json({staged:true,automatic:true,alreadyStaged:true,delivery:current.status,weekStart:monday});
+   await tx.put(WEEKLY_PLAN,{id,weekStart:monday,lease:consent.lease,plan,status:'pending',expires:Date.now()+WEEKLY_TTL});
+   return json({staged:true,automatic:true,delivery:'pending',weekStart:monday,message:'Queued for the opted-in device; it will only fill an empty, unlogged week.'});
+  });
+  if(response.ok)await this.scheduleReviewCleanup();
+  return response;
+ }
+ async weeklyPlanDevice(p,generation){
+  if(typeof p.lease!=='string'||!WEEKLY_LEASE.test(p.lease))return reply({code:'weekly-consent-revoked'},409);
+  const response=await this.storage.transaction(async tx=>{
+   const c=await tx.get(WEEKLY_CONSENT);
+   if(c?.lease!==p.lease||c.generation!==generation)return reply({code:'weekly-consent-revoked'},409);
+   if(p.action==='plan-setting'){
+    if(typeof p.enabled!=='boolean')return reply({error:'Invalid delivery preference.'},400);
+    await tx.put(WEEKLY_CONSENT,{...c,autoPlan:p.enabled});
+    if(!p.enabled)await tx.delete(WEEKLY_PLAN);
+    return reply({autoPlan:p.enabled});
+   }
+   const item=await tx.get(WEEKLY_PLAN),live=c.autoPlan&&item?.lease===c.lease&&item.expires>Date.now();
+   if(p.action==='plan-poll'){
+    return reply({autoPlan:c.autoPlan===true,delivery:live?{id:item.id,weekStart:item.weekStart,status:item.status,plan:item.status==='pending'?item.plan:null}:null});
+   }
+   if(!live||item.id!==p.id||!['applied','protected','expired'].includes(p.status))return reply({error:'No matching delivery.'},409);
+   if(item.status==='pending')await tx.put(WEEKLY_PLAN,{...item,status:p.status,plan:null});
+   return reply({confirmed:true});
+  });
+  if(p.action!=='plan-poll'&&response.ok)await this.scheduleReviewCleanup();
+  return response;
+ }
  async weeklyRoute(path,req){
   const generation=this.env.AUTH_GENERATION||'1';
   if(path==='/weekly-read'){
    try{
     const args=JSON.parse(await bounded(req));
-    const record=await this.storage.get(WEEKLY_DATA);
-    return json(weeklyContext(record?.generation===generation?record:null,args?.planWeekStart));
+    const [record,consent]=await Promise.all([this.storage.get(WEEKLY_DATA),this.storage.get(WEEKLY_CONSENT)]);
+    const context=weeklyContext(record?.generation===generation?record:null,args?.planWeekStart);
+    if(context.available&&consent?.autoPlan===true&&consent.generation===generation)context.planDelivery={requestId:await this.weeklyPlanTicket(args.planWeekStart,consent)};
+    return json(context);
    }catch{return json({error:'Pass the next Monday in YYYY-MM-DD format as planWeekStart.'},400);}
   }
   if(req.method==='GET'){
@@ -175,11 +221,12 @@ export class CoachState{
    return reply({weeklySharing:active,syncedAt:live?new Date(record.syncedAt).toISOString():null});
   }
   if(req.method==='DELETE'){
-   await this.storage.transaction(async tx=>{await tx.delete(WEEKLY_CONSENT);await tx.delete(WEEKLY_DATA);});
+   await this.storage.transaction(async tx=>{await tx.delete(WEEKLY_CONSENT);await tx.delete(WEEKLY_DATA);await tx.delete(WEEKLY_PLAN);});
    await this.scheduleReviewCleanup();return reply({weeklySharing:false,cleared:true});
   }
   if(req.method!=='PUT')return reply({error:'Method not allowed.'},405);
   let p;try{p=JSON.parse(await bounded(req));}catch{return reply({error:'Invalid or oversized weekly snapshot.'},400);}
+  if(['plan-setting','plan-poll','plan-ack'].includes(p?.action))return this.weeklyPlanDevice(p,generation);
   const enable=p?.action==='enable';
   if(!enable&&(p?.action!=='sync'||typeof p.lease!=='string'||!WEEKLY_LEASE.test(p.lease)))return reply({error:'Consent required.'},409);
   let snapshot;try{snapshot=validateWeeklySnapshot(p.snapshot);}catch{return reply({error:'Invalid weekly snapshot.'},400);}
@@ -187,7 +234,7 @@ export class CoachState{
   const saved=await this.storage.transaction(async tx=>{
    const consent=await tx.get(WEEKLY_CONSENT);
    if(!enable&&(consent?.lease!==lease||consent.generation!==generation))return false;
-   if(enable)await tx.put(WEEKLY_CONSENT,{lease,generation});
+   if(enable){await tx.put(WEEKLY_CONSENT,{lease,generation});await tx.delete(WEEKLY_PLAN);}
    await tx.put(WEEKLY_DATA,{snapshot,generation,syncedAt:now,expires:now+WEEKLY_TTL});
    return true;
   });
@@ -204,7 +251,7 @@ export class CoachState{
   if(x?.expires<=Date.now()){await this.storage.delete('request');x=null;}
   if(path==='/device'){
    if(req.method==='GET')return reply({draft:x?.draft??null,sample:x?.sample===true});
-   if(req.method==='DELETE'){await this.storage.transaction(async tx=>{for(const k of ['request','review',WEEKLY_DATA,WEEKLY_CONSENT])await tx.delete(k);});await this.scheduleReviewCleanup();return reply({cleared:true});}
+   if(req.method==='DELETE'){await this.storage.transaction(async tx=>{for(const k of ['request','review',WEEKLY_DATA,WEEKLY_CONSENT,WEEKLY_PLAN])await tx.delete(k);});await this.scheduleReviewCleanup();return reply({cleared:true});}
    if(req.method==='PUT'){
     let p;try{p=JSON.parse(await bounded(req));}catch{return reply({error:'Invalid or oversized prompt.'},400);}
     if(!['plan','review'].includes(p?.kind)||typeof p.prompt!=='string'||!p.prompt.trim()||(p.kind==='plan'&&(!validDate(p.weekStart)||weekStart(p.weekStart)!==p.weekStart)))return reply({error:'Invalid prompt or week.'},400);
@@ -215,6 +262,7 @@ export class CoachState{
   if(path==='/read')return json(x?{requestId:x.id,kind:x.kind,sample:x.sample,weekStart:x.weekStart,prompt:x.prompt,expiresAt:new Date(x.expires).toISOString()}:{message:'No current request. In Fuel & Flow, preview and share one first.'});
   if(path==='/stage'){
    let args;try{args=JSON.parse(await bounded(req));}catch{return json({error:'Invalid or oversized plan.'},400);}
+   if(typeof args?.requestId==='string'&&weeklyPlanId.test(args.requestId))return this.stageWeeklyPlan(args);
    return this.storage.transaction(async tx=>{
     const current=await tx.get('request');
     if(!current||current.expires<=Date.now()||current.kind!=='plan'||current.id!==args?.requestId)return json({error:'No matching active planning request. Read the latest shared prompt.'},409);
