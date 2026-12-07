@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {hydrationGuide} from '../hydration-checkpoints.js';
+import {hydrationGuide,hydrationSchedules} from '../hydration-checkpoints.js';
 import {emptyState,validateBackup} from '../core.js';
 
 const date='2026-12-07', now=(h,m=0)=>new Date(2026,11,7,h,m);
@@ -47,4 +47,21 @@ test('missing times stay unknown, plans are not drinks, other dates do not show 
  assert.equal(hydrationGuide(s,'2026-12-06',now(20)).current,null);
  const off=make();off.showHydrationCheckpoints=false;assert.equal(hydrationGuide(validateBackup(off),date,now(12)),null);
  off.showHydrationCheckpoints=true;off.profile.hydrationGoal='';assert.equal(hydrationGuide(off,date,now(12)),null);
+});
+
+test('both schedules show window amounts and cumulative totals without changing checkpoint targets',()=>{
+ const s=make();bjj(s);
+ const {bjj:classDay,nonBjj,selected}=hydrationSchedules(s,date);
+ assert.equal(selected,'bjj');
+ assert.deepEqual(nonBjj.rows.map(p=>[p.from,p.to,p.amount,p.target]),[
+  ['07:00','10:00',24,24],['10:00','12:00',16,40],['12:00','15:00',24,64],['15:00','18:00',16,80],['18:00','20:00',16,96]
+ ]);
+ assert.deepEqual(classDay.rows.map(p=>p.amount),[24,16,16,16,16,8]);
+ assert.deepEqual(classDay.rows.map(p=>[p.to,p.target]),targets(hydrationGuide(s,date,now(12))));
+ const rest=hydrationSchedules(s,'2026-12-08');
+ assert.equal(rest.selected,'nonBjj');assert.equal(rest.bjj.source,'upcoming');assert.equal(rest.bjj.reference.time,'18:00');
+ s.profile.hydrationGoal=75.5;s.showHydrationCheckpoints=false;
+ const alternate=hydrationSchedules(s,date);
+ for(const type of ['bjj','nonBjj'])assert.equal(Math.round(alternate[type].rows.reduce((n,p)=>n+p.amount,0)*10)/10,75.5);
+ assert.equal(hydrationGuide(s,date,now(12)),null);
 });
