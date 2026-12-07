@@ -1,7 +1,8 @@
-import {SYNC_KEY,normalizePair,readPair,recordForSync,applyDeviceSettings,sameValue,mergeRecords,getCloud,putCloud,getSyncBase,setSyncBase,clearSyncBase} from './device-sync.js?v=2.24.32';
+import {prepareAutomaticPlan} from './auto-plan.js?v=2.24.34';
+import {SYNC_KEY,normalizePair,readPair,recordForSync,applyDeviceSettings,sameValue,mergeRecords,getCloud,putCloud,getSyncBase,setSyncBase,clearSyncBase} from './device-sync.js?v=2.24.34';
 import {hydrationGuide,hydrationSchedules} from './hydration-checkpoints.js?v=2.24.33';
 import {refreshLiquidGlass} from './liquid-glass-theme.js?v=2.24.29';
-import {APP_VERSION,checkPublishedRelease} from './app-updates.js?v=2.24.33';
+import {APP_VERSION,checkPublishedRelease} from './app-updates.js?v=2.24.34';
 import {connectedReview,reviewPeriods,reviewWindow} from './coach-review.js?v=2.24.26';
 import {readConnection,normalizeConnection,saveConnection,forgetConnection,coachRequest,coachReviewRequest,cancelCoachReview,clearCoachReview,coachWeeklyRequest} from './coach-connection.js?v=2.24.30';
 import {weeklySnapshot,readWeeklyConsent,WEEKLY_KEY,WEEKLY_LEASE} from './coach-weekly.js?v=2.24.30';
@@ -11,7 +12,7 @@ import {DRINK_TYPES,validateDrink,dayIntake,fluidTotal} from './hydration-tools.
 import {USUAL_FOOD_CATEGORIES,usualFoodRows,PRIMARY_NAV,SECTIONS,resolveRoute,routeFromHash,pageOf,indexedFilter,groceryMatches} from './view-tools.js?v=2.24.13';
 import {FOOD_NUTRIENTS,createFoodClient,convertFood,validBarcode,validateProxyUrl,foodSourceLabel} from './food-lookup.js?v=2.15.0';
 import {FEATURE_VERSION,checkpointRanges,compareCheckpoint,scaleMeal,validateIngredients,validateRecipeIngredientNutrition,recipeIngredientTotals,scaleRecipeIngredientNutrition,recipeMeal,parseIngredients,validateRecipe,captureCompletedDays,snapshotDay,mealComparison,weightTrend,fuelEvents,mealFuelGaps,overviewMealGapWarning,fuelingCheckpoints,plannedFuelCheckpoints,trainingComparison,backupDue} from './upgrade-tools.js?v=2.22.0';
-import {ENERGY_PERIODS,dailyEnergyAverage,validateSteps,CHECKIN_RATING_SCALES,emptyState,dateKey,dateObj,addDays,weekStart,nextWeek,range,dayType,freshDay,totals,plannedMealTotals,average,parsePlan,validateBackup,validateMeal,saveCatalogFood,catalogFoodKey,report,reviewPrompt,dailyFeedbackPrompt,planPrompt,validDate,sessionsFor,workoutsForDate,validateTraining,normalizeIntensity,EXERCISE_TYPES,actualExercises,exerciseAnalytics} from './core.js?v=2.24.31';
+import {ENERGY_PERIODS,dailyEnergyAverage,validateSteps,CHECKIN_RATING_SCALES,emptyState,dateKey,dateObj,addDays,weekStart,nextWeek,range,dayType,freshDay,totals,plannedMealTotals,average,parsePlan,validateBackup,validateMeal,saveCatalogFood,catalogFoodKey,report,reviewPrompt,dailyFeedbackPrompt,planPrompt,validDate,sessionsFor,workoutsForDate,validateTraining,normalizeIntensity,EXERCISE_TYPES,actualExercises,exerciseAnalytics} from './core.js?v=2.24.34';
 import {parseMeals,applyMeals,copyDates,foodPrompt,photoPrompt,captureTime} from './meal-tools.js?v=2.22.0';
 import {groceryList,groceryText} from './grocery-tools.js?v=2.22.0';
 import {NUTRIENTS,getNutritionGoalsForDate,nutritionProgress,nutritionGoalSummary,macroCalories,validateNutritionProfile,NUTRITION_SETTINGS_VERSION} from './nutrition-tools.js?v=2.22.0';
@@ -627,10 +628,11 @@ function weeklySharingHTML(){
  const saved=readWeeklyConsent(), connection=readConnection(), on=saved?.url===connection?.url&&!!saved&&!saved.revoking;
  const status=weeklyText||(saved?.revoking?'Off here. Waiting to remove the Worker copy.':on?(saved.syncedAt?'Last synced: '+new Date(saved.syncedAt).toLocaleString():'Waiting for first sync.'):connection?'Off by default.':'Save the ChatGPT connection above to start.');
  return `<section class="card focus-card"><div class="card-head"><h2>Share weekly summary with Ben</h2><span class="pill">${on?'On':'Off'}</span></div>
- <p class="small muted">Uses your logged food and drinks (names, portions, times and macros), weigh-ins, energy ratings and exercise to help adjust next week’s meal plan. No journal notes or full backups. The connection is read-only: nothing is applied to your meals or diary.</p>
+ <p class="small muted">Uses your logged food and drinks (names, portions, times and macros), weigh-ins, energy ratings and exercise to help adjust next week’s meal plan. No journal notes or full backups. Sharing alone is read-only. Automatic meal-plan delivery is a separate opt-in below.</p>
  <p class="small muted">Syncs when this app is open and online. Your private Worker keeps one rolling snapshot (this week and last week), expires it after 8 days without a sync, and lets ChatGPT read only the most recent Sunday-ending week. Turning this off clears the Worker copy when online, not past ChatGPT messages.</p>
  <p id="weekly-status" class="small" role="status">${esc(status)}</p>
- <div class="actions"><button type="button" class="btn ${on?'secondary':''}" id="weekly-toggle" ${connection?'':'disabled'}>${saved?.revoking?'Retry removing shared data':on?'Turn off & clear':'Turn on weekly sharing'}</button>${on?'<button type="button" class="btn secondary" id="weekly-sync">Sync now</button>':''}</div></section>`;
+ <div class="actions"><button type="button" class="btn ${on?'secondary':''}" id="weekly-toggle" ${connection?'':'disabled'}>${saved?.revoking?'Retry removing shared data':on?'Turn off & clear':'Turn on weekly sharing'}</button>${on?'<button type="button" class="btn secondary" id="weekly-sync">Sync now</button>':''}</div>
+ ${on?`<details class="form-group" ${saved.autoPlan||saved.autoPlanOffPending?'open':''}><summary>Sunday meal-plan delivery · ${saved.autoPlan?'On':'Off'}</summary><p class="small muted">When your Sunday task sends a plan, this device adds it when you open the app online. It fills only an untouched week; any existing plan or food log protects the whole week. It never marks food as eaten.</p><p class="small" id="auto-plan-status" role="status">${esc(autoPlanText||(saved.autoPlanOffPending?'Waiting to turn off on the Worker.':''))}</p><div class="actions"><button class="btn secondary" id="auto-plan-toggle" type="button">${saved.autoPlan?'Turn off delivery':saved.autoPlanOffPending?'Retry turning off':'Turn on delivery'}</button>${saved.autoPlan?'<button class="text-button" id="auto-plan-now" type="button">Check delivery now</button>':''}</div></details>`:''}</section>`;
 }
 function setWeeklyStatus(message){weeklyText=message;const status=$('#weekly-status');if(status)status.textContent=message;}
 function queueWeeklySync(){
@@ -665,7 +667,7 @@ async function runWeeklySync(action='sync',force=false){
   }
   if(!r.weeklySharing||!Number.isFinite(Date.parse(r.syncedAt))||action==='enable'&&!WEEKLY_LEASE.test(r.lease||''))throw Error('The connection did not confirm the weekly sync.');
   if(action==='sync'&&readWeeklyConsent()?.lease!==saved.lease)return;
-  saveWeeklyConsent({url:connection.url,lease:action==='enable'?r.lease:saved.lease,syncedAt:r.syncedAt});
+  saveWeeklyConsent({...(action==='sync'?readWeeklyConsent():{}),url:connection.url,lease:action==='enable'?r.lease:saved.lease,syncedAt:r.syncedAt});
   weeklyLastBody=body;setWeeklyStatus('Last synced: '+new Date(r.syncedAt).toLocaleString());
   if(action==='enable'&&$('#weekly-toggle'))render();
  }catch(err){
@@ -673,11 +675,61 @@ async function runWeeklySync(action='sync',force=false){
   if(action==='disable'&&$('#weekly-toggle'))render();
  }finally{weeklyBusy=false;}
 }
+let autoPlanBusy=false,autoPlanText='';
+function deliveryStatus(message){autoPlanText=message;const el=$('#auto-plan-status');if(el)el.textContent=message;}
+async function setAutoPlan(enabled){
+ const old=readWeeklyConsent(),connection=readConnection();
+ if(!old||old.revoking||connection?.url!==old.url||autoPlanBusy)return;
+ if(!enabled){saveWeeklyConsent({...old,autoPlan:false,autoPlanOffPending:true});if($('#auto-plan-toggle'))render();}
+ autoPlanBusy=true;
+ try{
+  const response=await coachWeeklyRequest(connection,'PUT',{action:'plan-setting',lease:old.lease,enabled});
+  const current=readWeeklyConsent();
+  if(current?.lease!==old.lease)return;
+  if(response.autoPlan!==enabled)throw Error('The Worker did not confirm the setting.');
+  saveWeeklyConsent({...current,autoPlan:enabled,autoPlanOffPending:false});
+  deliveryStatus(enabled?'Enabled. Waiting for your next Sunday plan.':'Sunday delivery is off.');if($('#auto-plan-toggle'))render();
+ }catch(err){deliveryStatus((!enabled?'Off here; reconnect to finish turning it off. ':'')+err.message);}
+ finally{autoPlanBusy=false;}
+}
+async function pollAutoPlan(manual=false){
+ const local=readWeeklyConsent(),connection=readConnection();
+ if(!local||local.revoking||!connection||connection.url!==local.url||autoPlanBusy||navigator.onLine===false)return;
+ if(local.autoPlanOffPending){await setAutoPlan(false);return;}
+ if(!local.autoPlan||!syncSafe())return;
+ autoPlanBusy=true;
+ const call=(action,other={})=>coachWeeklyRequest(connection,'PUT',{action,lease:local.lease,...other});
+ const stillOn=()=>{const s=readWeeklyConsent();return s?.lease===local.lease&&s.autoPlan&&!s.revoking;};
+ try{
+  const received=await call('plan-poll'),item=received.delivery;
+  if(!stillOn())return;
+  if(received.code==='weekly-consent-revoked'||received.autoPlan===false){
+   saveWeeklyConsent({...readWeeklyConsent(),autoPlan:false});deliveryStatus('Delivery is off on the Worker.');if($('#auto-plan-toggle'))render();return;
+  }
+  if(!item){if(manual)deliveryStatus('No Sunday meal plan is waiting yet.');return;}
+  const textFor={applied:'Added to Plan',protected:'Not added: this week already has a plan or food log',expired:'Not added: the week has already started'};
+  if(item.status!=='pending'){deliveryStatus(`${textFor[item.status]||'Processed'} · ${pretty(item.weekStart)}`);return;}
+  if(readPair()?.active&&!(await runDeviceSync())){
+   if(manual)deliveryStatus('Waiting for private device sync before adding the plan.');return;
+  }
+  if(!stillOn()||!syncSafe()||(localStorage.getItem(KEY)??null)!==lastDiaryRaw)return;
+  const result=prepareAutomaticPlan(state,item,dateKey());
+  if(result.next&&!commitQuick(result.next))return;
+  deliveryStatus(`${textFor[result.status]} · ${pretty(item.weekStart)}`);
+  if(result.next){render();toast('Sunday meal plan added to Plan.');}
+  await call('plan-ack',{id:item.id,status:result.status});
+ }catch(err){if(manual||$('#auto-plan-status'))deliveryStatus(err.message);}
+ finally{autoPlanBusy=false;}
+}
 function bindWeeklySharing(){
  const toggle=$('#weekly-toggle'), sync=$('#weekly-sync');if(!toggle)return;
  toggle.onclick=()=>{if(readWeeklyConsent()?.url===readConnection()?.url&&readWeeklyConsent())void runWeeklySync('disable');
  else confirmDialog('Share your weekly Fuel & Flow data?','This shares logged food and drinks, weight, energy and exercise with your private ChatGPT connection for weekly planning. Nothing is shared until you confirm.',()=>void runWeeklySync('enable'));};
  if(sync)sync.onclick=()=>void runWeeklySync('sync',true);
+ const auto=$('#auto-plan-toggle'),now=$('#auto-plan-now');
+ if(auto)auto.onclick=()=>{const saved=readWeeklyConsent();if(saved?.autoPlan||saved?.autoPlanOffPending)void setAutoPlan(false);
+ else confirmDialog('Turn on Sunday meal-plan delivery?','Allow the Sunday task to fill an untouched upcoming week. Existing food logs and plans are protected.',()=>void setAutoPlan(true));};
+ if(now)now.onclick=()=>void pollAutoPlan(true);
 }
 function coachConnectionSettingsHTML(){
  const current=readConnection();
@@ -851,7 +903,7 @@ async function runDeviceSync({manual=false,approved=null,choice=null}={}){
   const last=new Date().toISOString();localStorage.setItem(SYNC_KEY,JSON.stringify({...pair,active:true,last}));
   deviceStatus('Last synced: '+new Date(last).toLocaleString());
   if(changed||!pair.active)render();
-  if(manual)toast('Private device sync complete.');
+  if(manual)toast('Private device sync complete.');return true;
  }catch(err){deviceStatus(err.message||'Private sync did not finish.');}
  finally{deviceBusy=false;}
 }
@@ -1280,3 +1332,8 @@ window.addEventListener('storage',event=>{
  if(event.key!==KEY||event.newValue===null||!readPair()?.active||!syncSafe()||deviceBusy)return;
  try{const updated=validateBackup(JSON.parse(event.newValue));state=updated;lastDiaryRaw=event.newValue;render();}catch{}
 });
+
+window.addEventListener('online',()=>void pollAutoPlan());
+window.addEventListener('pageshow',()=>void pollAutoPlan());
+document.addEventListener?.('visibilitychange',()=>{if(!document.hidden)void pollAutoPlan();});
+window.setInterval?.(()=>{if(!document.hidden)void pollAutoPlan();},180000);
