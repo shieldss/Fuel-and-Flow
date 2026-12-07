@@ -14,12 +14,16 @@ export function saveConnection(connection,storage=localStorage){storage.setItem(
 export function forgetConnection(storage=localStorage){storage.removeItem(KEY);}
 const REVIEW_CANCEL='/device/review/cancel', REVIEW_CLEAR='/device/review/clear';
 export async function coachRequest(connection,method,body,send=fetch,path='/device'){
-  if(!['/device','/device/review',REVIEW_CANCEL,REVIEW_CLEAR].includes(path))throw Error('Unknown connection action.');
+  if(!['/device','/device/review','/device/weekly',REVIEW_CANCEL,REVIEW_CLEAR].includes(path))throw Error('Unknown connection action.');
   const {url,token}=normalizeConnection(connection);
   let res;
   try{res=await send(url+path,{method,headers:{Authorization:'Bearer '+token,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{}),redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',signal:AbortSignal.timeout(12000)});}
   catch{throw Error('Could not reach your private connection. Your local logs are unchanged.');}
   if(res.status===404&&path==='/device/review')throw Error('Update your Fuel & Flow coach Worker to turn on connected reviews.');
+  if(path==='/device/weekly'){
+    if(res.status===404)throw Error('Update your Fuel & Flow coach Worker to enable weekly sharing.');
+    if(res.status===409){const json=await res.json();if(json.code==='weekly-consent-revoked')return json;}
+  }
   const targeted=path===REVIEW_CANCEL||path===REVIEW_CLEAR;
   if(res.status===404&&targeted)throw Error('Update your Fuel & Flow coach Worker to '+(path===REVIEW_CLEAR?'clear':'cancel')+' this review.');
   if(res.status===409&&targeted){
@@ -46,3 +50,5 @@ async function removeCoachReview(connection,requestId,completed,send){
 
 export const cancelCoachReview=(connection,requestId,send=fetch)=>removeCoachReview(connection,requestId,false,send);
 export const clearCoachReview=(connection,requestId,send=fetch)=>removeCoachReview(connection,requestId,true,send);
+
+export const coachWeeklyRequest=(connection,method,body,send=fetch)=>coachRequest(connection,method,body,send,'/device/weekly');
