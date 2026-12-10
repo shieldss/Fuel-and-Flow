@@ -240,7 +240,17 @@
 @media(max-width:640px){.exercise-trend-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.exercise-trend-categories{grid-template-columns:minmax(0,1fr)}}
 
 .quick-plan .swipe-meal .meal-front{display:block;min-height:0;padding:0 0 0 31px}
-.quick-plan .quick-plan-row{border:0}
+.quick-plan .quick-plan-row{border:0;padding-block:6px}
+.quick-plan-meal-macros{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,48px),1fr));gap:6px 8px;margin:0;padding:0 0 6px;font-size:12px;overflow-wrap:anywhere}
+.quick-plan-meal-macros dt{color:var(--muted)}
+.quick-plan-meal-macros dd{margin:2px 0 0;font-weight:750;font-variant-numeric:tabular-nums}
+.quick-plan-meal-macros dd small{font-weight:500}
+.quick-plan-ingredients{border-top:1px solid var(--line);font-size:13px;overflow-wrap:anywhere}
+.quick-plan-ingredients>summary{min-height:44px;padding-block:12px;cursor:pointer;font-weight:650}
+.quick-plan-ingredients>summary:focus-visible{outline:2px solid currentColor;outline-offset:-2px;border-radius:4px}
+.quick-plan-ingredients>p{margin:0 0 8px;color:var(--ink);white-space:pre-line}
+.quick-plan-ingredients>ul{margin:0 0 10px;padding-inline-start:22px}
+.quick-plan-ingredients li+li{margin-top:3px}
 
 .checkin-add-trigger svg{width:25px;height:25px;stroke-width:2}
 
