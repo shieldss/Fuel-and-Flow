@@ -546,3 +546,72 @@ test('Logging from Plan shares the same completion rule; skipped and empty plans
  await click({action:'delete-meal',id:storage().days[date].meals[1].id});element('#confirm-action').onclick();
  assert.equal(storage().days[date].complete,false);
 });
+
+test('Saved foods Add food saves the catalog entry only and deduplicates the same food and portion',async()=>{
+ await click({action:'nav',view:'foods',panel:'saved'});
+ assert.match(element('#app').innerHTML,/data-action="new-saved-food">[\s\S]*?Add food<\/button>/);
+ const before=storage(),name='Manual saved seed crunch';
+ const submit=async calories=>{
+  await click({action:'new-saved-food'});
+  const html=element('#modal').innerHTML;
+  assert.match(html,/Save to saved foods/);
+  assert.doesNotMatch(html,/name="(?:date|destination|saveUsual|copyWeek)"/);
+  const f=element('#meal-form');f.values={name,portion:'3 crackers',time:'12:00',calories:String(calories),protein:'4',carbs:'16',fat:'5',servings:'1'};
+  f.onsubmit({preventDefault(){},target:f});
+ };
+ await submit(125);
+ const saved=storage().savedFoods.find(m=>m.name===name);
+ assert.equal(saved.calories,125);
+ assert.match(element('#app').innerHTML,/Manual saved seed crunch/);
+ await submit(130);
+ const after=storage();
+ assert.equal(after.savedFoods.filter(m=>m.name===name).length,1);
+ assert.equal(after.savedFoods.find(m=>m.name===name).id,saved.id);
+ assert.equal(after.savedFoods.find(m=>m.name===name).calories,130);
+ assert.deepEqual({...after,savedFoods:before.savedFoods},before);
+});
+
+test('Plan Add food offers a separate unchecked Saved foods checkbox under the Usual foods checkbox',async()=>{
+ const date=dateKey(),before=storage();
+ await click({action:'nav',view:'plan',panel:'meals'});await click({action:'plan-today'});
+ const submit=async (name,extras={})=>{
+  await click({action:'add-plan'});
+  const html=element('#modal').innerHTML;
+  assert.match(html,/name="saveUsual"> Also save as a usual food<\/label><label class="check"><input type="checkbox" name="saveToCatalog"> Add to saved foods/);
+  const f=element('#meal-form');f.values={name,date,time:'15:00',portion:'1 bowl',calories:'250',protein:'15',carbs:'30',fat:'8',copyWeek:date,copyDestination:'plan',...extras};
+  f.onsubmit({preventDefault(){},target:f});
+ };
+ await submit('Opt-out meal');assert.deepEqual(storage().savedFoods,before.savedFoods);
+ await submit('Saved plan meal',{saveToCatalog:'on'});
+ assert.equal(storage().savedFoods.filter(x=>x.name==='Saved plan meal').length,1);
+ assert.deepEqual(storage().usualFoods,before.usualFoods);
+ await submit('Both library lists meal',{saveToCatalog:'on',saveUsual:'on'});
+ const after=storage();
+ for(const name of ['Opt-out meal','Saved plan meal','Both library lists meal'])assert.ok(after.plans[date].meals.some(m=>m.name===name));
+ assert.equal(after.savedFoods.filter(x=>x.name==='Both library lists meal').length,1);
+ assert.equal(after.usualFoods.filter(x=>x.name==='Both library lists meal').length,1);
+ assert.deepEqual(after.days,before.days);
+});
+
+test('Plan lookup does not save during review and an opted-in scaled portion has its own catalog key',async()=>{
+ const oldFetch=global.fetch,date=dateKey(),name='Opt-in lookup yogurt';
+ global.fetch=async url=>{assert.match(url,/api\/v3\/product\/4006381333931/);return new Response(JSON.stringify({status:1,product:{code:'4006381333931',product_name:name,serving_quantity:100,serving_quantity_unit:'g',nutriments:{'energy-kcal_100g':100,proteins_100g:10,carbohydrates_100g:12,fat_100g:2}}}));};
+ try{
+  const before=storage();
+  await click({action:'nav',view:'plan',panel:'meals'});await click({action:'plan-today'});await click({action:'add-plan'});
+  const form=element('#meal-form');
+  form.values={name:'',time:'12:00',portion:'',date,calories:'',protein:'',carbs:'',fat:'',servings:'1',copyWeek:date,copyDestination:'plan'};
+  form.elements={namedItem:key=>({get value(){return form.values[key]},set value(v){form.values[key]=String(v)}})};
+  element('#food-barcode').value='4006381333931';await element('#lookup-barcode').onclick();
+  element('#food-amount').value='1';element('#food-unit').value='serving';element('#food-amount').oninput();
+  for(const [k,v] of Object.entries({calories:100,protein:10,carbs:12,fat:2}))element('#lookup-'+k).value=String(v);
+  element('#use-food-result').onclick();
+  assert.deepEqual(storage(),before);
+  element('#meal-servings').value='1.5';form.values.servings='1.5';element('#meal-servings').oninput();
+  form.values.saveToCatalog='on';form.onsubmit({preventDefault(){},target:form});
+  const saved=storage().savedFoods.find(m=>m.name===name);
+  assert.equal(saved.calories,150);assert.equal(saved.foodSource.amount,1.5);
+  assert.ok(storage().plans[date].meals.some(m=>m.name===name&&m.calories===150));
+  assert.deepEqual(storage().days,before.days);
+ }finally{global.fetch=oldFetch;}
+});
