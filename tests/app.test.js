@@ -417,6 +417,31 @@ test('Overview shows the selected day’s full non-skipped plan totals below the
  await click({action:'next-day'});assert.equal(summary(),'');assert.match(html(),/No meals planned for this date/);
 });
 
+test('Overview shows planned macros for each meal with independently collapsed ingredients',async()=>{
+ const date='2026-10-05',seed=storage();
+ const breakfast={id:'plan-macro-a',name:'Breakfast bowl',time:'08:00',portion:'1 bowl & toppings',calories:327.5,protein:21.5,carbs:42,fat:8,ingredients:[{name:'Oats <dry>',amount:0.25,unit:'cup'},{name:'Banana',amount:1,unit:''}]};
+ const lunch={id:'plan-macro-b',name:'Turkey sandwich',time:'12:00',portion:'Turkey on sourdough',calories:280,protein:25,carbs:32,fat:5};
+ const skipped={...lunch,id:'plan-macro-c',name:'Skipped toast',time:'13:00',skipped:true};
+ seed.plans[date]={meals:[breakfast,lunch,skipped]};
+ seed.days[date]={meals:[{...lunch,id:'logged-lunch',planMealId:lunch.id,calories:140}],complete:false};
+ memory.set('fuel-and-flow-v1',JSON.stringify(seed));await import('../app.js?overview-meal-macros');
+ await click({action:'open-day',date});await click({action:'nav',view:'today',panel:'overview'});
+ const before=storage(),html=()=>element('#app').innerHTML;
+ const row=name=>html().slice(html().indexOf('<strong>'+name+'</strong>')).split('</details>')[0];
+ assert.match(html(),/<details class="quick-more-meals" id="today-other-meals" open>/);
+ assert.match(row(breakfast.name),/<dt>Calories<\/dt><dd>327\.5 <small>kcal<\/small>/);
+ assert.match(row(breakfast.name),/<dt>Protein<\/dt><dd>21\.5 <small>g<\/small>.*<dt>Carbs<\/dt><dd>42 <small>g<\/small>.*<dt>Fat<\/dt><dd>8 <small>g<\/small>/);
+ assert.match(row(breakfast.name),/<\/dl><details class="quick-plan-ingredients"><summary>Portion &amp; ingredients<\/summary><p>1 bowl &amp; toppings<\/p><ul><li>0\.25 cup Oats &lt;dry&gt;<\/li><li>1 Banana<\/li><\/ul>/);
+ assert.match(row(lunch.name),/Logged.*<dt>Calories<\/dt><dd>280 <small>kcal<\/small>/);
+ assert.match(row(lunch.name),/<details class="quick-plan-ingredients"><summary>Portion &amp; ingredients<\/summary><p>Turkey on sourdough<\/p>$/);
+ assert.equal((html().match(/<details class="quick-plan-ingredients">/g)||[]).length,3);
+ assert.match(html(),/<section class="card quick-plan">.*<dt>Calories<\/dt><dd>607\.5 <small>kcal<\/small>/);
+ const more=element('#today-other-meals');more.open=false;more.ontoggle();
+ await click({action:'nav',view:'today',panel:'overview'});
+ assert.doesNotMatch(html(),/<details class="quick-more-meals" id="today-other-meals" open>/);
+ assert.deepEqual(storage(),before);
+});
+
 test('one tap opens barcode mode for the selected day and keeps typed lookup available if permission is denied',async()=>{
  const date='2026-12-03',before=structuredClone(storage());let cameraCalls=0;
  const barcodePrior=Object.getOwnPropertyDescriptor(globalThis,'BarcodeDetector');
