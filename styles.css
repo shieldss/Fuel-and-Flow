@@ -71,11 +71,6 @@
 .quick-today-heading h2{font-size:25px;margin-bottom:2px}
 .quick-plan,.quick-water,.quick-today-details{margin:12px 0;padding:16px 18px}
 .quick-plan .card-head,.quick-water .card-head{margin-bottom:8px}
-.quick-plan-totals{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,54px),1fr));gap:8px 10px;margin:0 0 10px;padding:2px 0 10px;border-bottom:1px solid var(--line)}
-.quick-plan-totals dt,.quick-plan-totals dd small{font-size:12px}
-.quick-plan-totals dt,.quick-plan-totals dd{overflow-wrap:anywhere}
-.quick-plan-totals dd{margin:2px 0 0;font-size:16px;font-weight:750;font-variant-numeric:tabular-nums}
-.quick-plan-totals dd small{font-weight:500}
 .quick-plan-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border-top:1px solid var(--line)}
 .quick-plan-text{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
 .quick-plan-text strong{font-size:15px}
@@ -241,10 +236,7 @@
 
 .quick-plan .swipe-meal .meal-front{display:block;min-height:0;padding:0 0 0 31px}
 .quick-plan .quick-plan-row{border:0;padding-block:6px}
-.quick-plan-meal-macros{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,48px),1fr));gap:6px 8px;margin:0;padding:0 0 6px;font-size:12px;overflow-wrap:anywhere}
-.quick-plan-meal-macros dt{color:var(--muted)}
-.quick-plan-meal-macros dd{margin:2px 0 0;font-weight:750;font-variant-numeric:tabular-nums}
-.quick-plan-meal-macros dd small{font-weight:500}
+.quick-plan .meal-body>.nutrition{margin-bottom:6px}
 .quick-plan-ingredients{border-top:1px solid var(--line);font-size:13px;overflow-wrap:anywhere}
 .quick-plan-ingredients>summary{min-height:44px;padding-block:12px;cursor:pointer;font-weight:650}
 .quick-plan-ingredients>summary:focus-visible{outline:2px solid currentColor;outline-offset:-2px;border-radius:4px}

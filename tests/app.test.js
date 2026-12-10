@@ -402,17 +402,22 @@ test('Overview shows the selected day’s full non-skipped plan totals below the
  seed.days[date]={meals:[{...meal,id:'overview-actual',planMealId:meal.id,calories:180,protein:12}],drinks:[{id:'overview-drink',type:'Other',time:'10:00',ounces:12,calories:135,protein:0,carbs:25,fat:0}],complete:false};
  memory.set('fuel-and-flow-v1',JSON.stringify(seed));await import('../app.js?overview-planned-totals');
  const html=()=>element('#app').innerHTML;
- const summary=()=>html().match(/<dl class="quick-plan-totals"[^>]*>[\s\S]*?<\/dl>/)?.[0]||'';
+ const summary=()=>html().match(/<section class="plan-daily-totals" aria-label="Daily plan">[\s\S]*?<\/section>/)?.[0]||'';
  await click({action:'open-day',date});await click({action:'nav',view:'today',panel:'overview'});
- assert.match(html(),/Planned meals<\/span><\/h2>[\s\S]*?Add food<\/button><button[^>]*data-action="quick-barcode"[^>]*>[\s\S]*?Scan barcode<\/button><\/div><\/div><dl class="quick-plan-totals"/);
- for(const [label,value,unit] of [['Calories','845.5','kcal'],['Protein','53','g'],['Carbs','90','g'],['Fat','30','g']]){
-  assert.ok(summary().includes('<dt>'+label+'</dt><dd>'+value+' <small>'+unit+'</small>'),label);
+ assert.match(html(),/Planned meals<\/span><\/h2>[\s\S]*?Add food<\/button><button[^>]*data-action="quick-barcode"[^>]*>[\s\S]*?Scan barcode<\/button><\/div><\/div><section class="plan-daily-totals"/);
+ for(const [label,value] of [['Calories','845.5'],['Protein','53'],['Carbs','90'],['Fat','30']]){
+  assert.ok(summary().includes(label+' · Planned</span><strong>'+value+'<span class="small muted"> / '),label);
  }
  assert.match(html(),/data-overview-nutrient="calories"[\s\S]*?315/);
+ const overviewTotal=summary(),before=storage();
+ await click({action:'nav',view:'plan',panel:'meals'});await click({action:'plan-day',date});
+ assert.equal(summary(),overviewTotal);
+ await click({action:'nav',view:'today',panel:'overview'});
+ assert.deepEqual(storage(),before);
  await click({action:'delete-planned-meal',date,id:dinner.id});element('#confirm-action').onclick();
- assert.match(summary(),/<dd>345\.5 <small>kcal/);
+ assert.match(summary(),/<strong>345\.5<span class="small muted"> \/ /);
  assert.equal(storage().days[date].meals[0].calories,180);
- await click({action:'next-day'});assert.match(summary(),/<dd>222 <small>kcal/);
+ await click({action:'next-day'});assert.match(summary(),/<strong>222<span class="small muted"> \/ /);
  await click({action:'next-day'});assert.equal(summary(),'');assert.match(html(),/Skipped/);
  await click({action:'next-day'});assert.equal(summary(),'');assert.match(html(),/No meals planned for this date/);
 });
@@ -429,13 +434,16 @@ test('Overview shows planned macros for each meal with independently collapsed i
  const before=storage(),html=()=>element('#app').innerHTML;
  const row=name=>html().slice(html().indexOf('<strong>'+name+'</strong>')).split('</details>')[0];
  assert.match(html(),/<details class="quick-more-meals" id="today-other-meals" open>/);
- assert.match(row(breakfast.name),/<dt>Calories<\/dt><dd>327\.5 <small>kcal<\/small>/);
- assert.match(row(breakfast.name),/<dt>Protein<\/dt><dd>21\.5 <small>g<\/small>.*<dt>Carbs<\/dt><dd>42 <small>g<\/small>.*<dt>Fat<\/dt><dd>8 <small>g<\/small>/);
- assert.match(row(breakfast.name),/<\/dl><details class="quick-plan-ingredients"><summary>Portion &amp; ingredients<\/summary><p>1 bowl &amp; toppings<\/p><ul><li>0\.25 cup Oats &lt;dry&gt;<\/li><li>1 Banana<\/li><\/ul>/);
- assert.match(row(lunch.name),/Logged.*<dt>Calories<\/dt><dd>280 <small>kcal<\/small>/);
+ const macros=/<div class="nutrition">327\.5 kcal · P 21\.5g · C 42g · F 8g<\/div>/;
+ assert.match(row(breakfast.name),macros);
+ assert.match(row(breakfast.name),/<\/div><details class="quick-plan-ingredients"><summary>Portion &amp; ingredients<\/summary><p>1 bowl &amp; toppings<\/p><ul><li>0\.25 cup Oats &lt;dry&gt;<\/li><li>1 Banana<\/li><\/ul>/);
+ assert.match(row(lunch.name),/Logged.*<div class="nutrition">280 kcal · P 25g · C 32g · F 5g<\/div>/);
  assert.match(row(lunch.name),/<details class="quick-plan-ingredients"><summary>Portion &amp; ingredients<\/summary><p>Turkey on sourdough<\/p>$/);
  assert.equal((html().match(/<details class="quick-plan-ingredients">/g)||[]).length,3);
- assert.match(html(),/<section class="card quick-plan">.*<dt>Calories<\/dt><dd>607\.5 <small>kcal<\/small>/);
+ assert.match(html(),/<section class="card quick-plan">.*Calories · Planned<\/span><strong>607\.5/);
+ await click({action:'nav',view:'plan',panel:'meals'});await click({action:'plan-day',date});
+ assert.match(html(),macros);
+ await click({action:'nav',view:'today',panel:'overview'});
  const more=element('#today-other-meals');more.open=false;more.ontoggle();
  await click({action:'nav',view:'today',panel:'overview'});
  assert.doesNotMatch(html(),/<details class="quick-more-meals" id="today-other-meals" open>/);
