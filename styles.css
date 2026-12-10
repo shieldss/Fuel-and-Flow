@@ -239,7 +239,7 @@
 .quick-plan .quick-plan-text{gap:2px}
 .quick-plan .quick-plan-text>.nutrition{margin-top:0}
 .quick-plan-ingredients{border-top:1px solid var(--line);font-size:13px;overflow-wrap:anywhere}
-.quick-plan-ingredients>summary{min-height:44px;padding-block:12px;cursor:pointer;font-weight:650}
+.quick-plan-ingredients>summary{min-height:44px;padding-block:12px;cursor:pointer;font-weight:400}
 .quick-plan-ingredients>summary:focus-visible{outline:2px solid currentColor;outline-offset:-2px;border-radius:4px}
 .quick-plan-ingredients>p{margin:0 0 8px;color:var(--ink);white-space:pre-line}
 .quick-plan-ingredients>ul{margin:0 0 10px;padding-inline-start:22px}
