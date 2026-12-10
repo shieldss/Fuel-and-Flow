@@ -3,7 +3,7 @@ import {prepareAutomaticPlan} from './auto-plan.js?v=2.24.34';
 import {SYNC_KEY,normalizePair,readPair,recordForSync,applyDeviceSettings,sameValue,mergeRecords,getCloud,putCloud,getSyncBase,setSyncBase,clearSyncBase} from './device-sync.js?v=2.24.34';
 import {hydrationGuide,hydrationSchedules} from './hydration-checkpoints.js?v=2.24.33';
 import {refreshLiquidGlass} from './liquid-glass-theme.js?v=2.24.29';
-import {APP_VERSION,checkPublishedRelease} from './app-updates.js?v=2.24.38';
+import {APP_VERSION,checkPublishedRelease} from './app-updates.js?v=2.24.39';
 import {connectedReview,reviewPeriods,reviewWindow} from './coach-review.js?v=2.24.26';
 import {readConnection,normalizeConnection,saveConnection,forgetConnection,coachRequest,coachReviewRequest,cancelCoachReview,clearCoachReview,coachWeeklyRequest} from './coach-connection.js?v=2.24.30';
 import {weeklySnapshot,readWeeklyConsent,WEEKLY_KEY,WEEKLY_LEASE} from './coach-weekly.js?v=2.24.30';
@@ -242,9 +242,9 @@ function quickPlanRows(date){
  const meals=state.plans[date]?.meals||[],logged=new Set((state.days[date]?.meals||[]).map(x=>x.planMealId)),clock=date===dateKey()?currentMealTime():'00:00',pending=meals.filter(m=>!logged.has(m.id)&&!m.skipped),next=pending.find(m=>m.time>=clock)||pending.at(-1);
  const row=m=>{
   const attrs=`data-date="${date}" data-id="${esc(m.id)}"`,eaten=logged.has(m.id);
-  const body=`<div class="quick-plan-row"><div class="quick-plan-text"><span class="quick-kicker">${m===next?'Next · ':''}${esc(time(m.time))}${m.skipped?' · Skipped':''}</span><strong>${esc(m.name)}</strong></div><div class="quick-row-actions">${eaten?`<span class="pill meal-logged today-logged-badge">${icon('check')} Logged</span><button type="button" class="text-button" data-action="quick-extra" ${attrs}>Extra serving</button>`:`<button type="button" class="btn soft" data-action="quick-eat" ${attrs}>Log eaten</button><button type="button" class="text-button" data-action="quick-portion" ${attrs}>Change portion</button>`}</div></div>`;
+  const body=`<div class="quick-plan-row"><div class="quick-plan-text"><span class="quick-kicker">${m===next?'Next · ':''}${esc(time(m.time))}${m.skipped?' · Skipped':''}</span><strong>${esc(m.name)}</strong>${mealMacrosHTML(m)}</div><div class="quick-row-actions">${eaten?`<span class="pill meal-logged today-logged-badge">${icon('check')} Logged</span><button type="button" class="text-button" data-action="quick-extra" ${attrs}>Extra serving</button>`:`<button type="button" class="btn soft" data-action="quick-eat" ${attrs}>Log eaten</button><button type="button" class="text-button" data-action="quick-portion" ${attrs}>Change portion</button>`}</div></div>`;
   const actions=[['swap','arrow','Swap','swap-plan'],['edit','edit','Edit','edit-planned-meal'],['delete','trash','Delete','delete-planned-meal']].map(([kind,icon,label,action])=>({kind,icon,label,attrs:`data-action="${action}" ${attrs}`}));
-  return swipeRecord(body+mealMacrosHTML(m)+overviewPlanIngredientsHTML(m),actions,m.name);
+  return swipeRecord(body+overviewPlanIngredientsHTML(m),actions,m.name);
  };
  const rest=meals.filter(m=>m!==next);
  return `<section class="card quick-plan"><div class="card-head"><h2 class="overview-section-title">${overviewTitle('food','Planned meals')}</h2><div class="quick-plan-actions" role="group" aria-label="Add planned food"><button type="button" class="btn quick-plan-add" data-action="quick-food-dialog" data-destination="plan">${icon('plus')} Add food</button>${scanBarcodeButton()}</div></div>${plannedMealTotalsHTML(date)}${next?row(next):''}${rest.length?`<details class="quick-more-meals" id="today-other-meals" ${collapsedPlanDays.has(date)?'':'open'}><summary>${next?'Other planned meals':'All planned meals'} · ${rest.length}</summary>${rest.map(row).join('')}</details>`:''}${!meals.length?'<p class="small muted">No meals planned for this date. You can still log food below.</p>':''}${foodCompletionHTML(date)}</section>`;

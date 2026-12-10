@@ -436,8 +436,9 @@ test('Overview shows planned macros for each meal with independently collapsed i
  assert.match(html(),/<details class="quick-more-meals" id="today-other-meals" open>/);
  const macros=/<div class="nutrition">327\.5 kcal · P 21\.5g · C 42g · F 8g<\/div>/;
  assert.match(row(breakfast.name),macros);
+ assert.match(row(breakfast.name),/^<strong>Breakfast bowl<\/strong><div class="nutrition">[^<]+<\/div><\/div><div class="quick-row-actions">/);
  assert.match(row(breakfast.name),/<\/div><details class="quick-plan-ingredients"><summary>Portion &amp; ingredients<\/summary><p>1 bowl &amp; toppings<\/p><ul><li>0\.25 cup Oats &lt;dry&gt;<\/li><li>1 Banana<\/li><\/ul>/);
- assert.match(row(lunch.name),/Logged.*<div class="nutrition">280 kcal · P 25g · C 32g · F 5g<\/div>/);
+ assert.match(row(lunch.name),/<div class="nutrition">280 kcal · P 25g · C 32g · F 5g<\/div>.*Logged/);
  assert.match(row(lunch.name),/<details class="quick-plan-ingredients"><summary>Portion &amp; ingredients<\/summary><p>Turkey on sourdough<\/p>$/);
  assert.equal((html().match(/<details class="quick-plan-ingredients">/g)||[]).length,3);
  assert.match(html(),/<section class="card quick-plan">.*Calories · Planned<\/span><strong>607\.5/);
