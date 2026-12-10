@@ -6,7 +6,7 @@ import {APP_VERSION,checkPublishedRelease,isNewerRelease} from '../app-updates.j
 test('only a strictly newer published release is an available update',()=>{
  assert.equal(isNewerRelease(APP_VERSION),false);
  assert.equal(isNewerRelease('2.24.21'),false);
- assert.equal(isNewerRelease('2.24.40'),true);
+ assert.equal(isNewerRelease('2.24.41'),true);
  assert.equal(isNewerRelease('2.9.9','2.10.0'),false);
  assert.equal(isNewerRelease('3.0.0'),true);
 });
