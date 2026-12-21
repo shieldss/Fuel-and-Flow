@@ -86,7 +86,7 @@ test('sign-in endpoint distinguishes challenge rejection, verified account rejec
  const jwk={...await crypto.subtle.exportKey('jwk',key.publicKey),kid:'diagnostic-fixture',alg:'RS256'};
  const originalFetch=globalThis.fetch;
  const now=Date.now(),c=await challenge(env,'web',now);
- const payload={iss:'https://accounts.google.com',aud:env.GOOGLE_CLIENT_ID,sub:'fixture-diagnostic',email:'fixture@example.invalid',email_verified:true,hd:'example.invalid',nonce:c.nonce,iat:Math.floor(now/1000),exp:Math.floor(now/1000)+600};
+ const payload={name:'Example User',picture:'https://lh3.googleusercontent.com/a/example',iss:'https://accounts.google.com',aud:env.GOOGLE_CLIENT_ID,sub:'fixture-diagnostic',email:'fixture@example.invalid',email_verified:true,hd:'example.invalid',nonce:c.nonce,iat:Math.floor(now/1000),exp:Math.floor(now/1000)+600};
  const jwt=async p=>{const head=b64(JSON.stringify({alg:'RS256',kid:jwk.kid}))+'.'+b64(JSON.stringify(p));return head+'.'+b64(await crypto.subtle.sign(alg,key.privateKey,Buffer.from(head)));};
  let storeCalls=0;
  const storage=new Storage(),owner=new AccountOwner({storage},env);
@@ -106,7 +106,7 @@ test('sign-in endpoint distinguishes challenge rejection, verified account rejec
   }
   assert.equal(storeCalls,0);
   r=await call(c.challenge,valid,{...env,ACCOUNTS:{idFromName:()=>{throw Error('internal storage detail');}}});assert.equal(r.status,503);const error=await r.json();assert.equal(error.code,'account_storage_unavailable');assert.ok(!JSON.stringify(error).includes('internal storage detail'));
-  r=await call(c.challenge,valid);assert.equal(r.status,200);assert.equal((await r.json()).scope,'web');
+  r=await call(c.challenge,valid);assert.equal(r.status,200);const signedIn=await r.json();assert.equal(signedIn.scope,'web');assert.equal(signedIn.name,'Example User');assert.equal(signedIn.picture,'https://lh3.googleusercontent.com/a/example');
   r=await call(c.challenge,valid);assert.equal(r.status,409);assert.equal((await r.json()).code,'session_not_created');
  }finally{globalThis.fetch=originalFetch;}
 });

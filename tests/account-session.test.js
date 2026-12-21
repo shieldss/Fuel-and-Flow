@@ -16,7 +16,7 @@ test('encrypted remembered browser session survives a fresh tab, renews, and sig
  globalThis.localStorage=local;globalThis.sessionStorage=transient;globalThis.indexedDB=db;
  try{
   const a=await import('../account-sync.js?persistent-a');
-  const initial={accountId:id,scope:'web',token,origin,expiresAt:Date.now()+86400000};
+  const initial={accountId:id,scope:'web',token,origin,name:'Example User',picture:'https://lh3.googleusercontent.com/a/example',expiresAt:Date.now()+86400000};
   transient.setItem(SESSION,JSON.stringify(initial));
   assert.equal((await a.restoreAccountSession()).token,token);
   assert.equal(transient.getItem(SESSION),null);
@@ -35,6 +35,9 @@ test('encrypted remembered browser session survives a fresh tab, renews, and sig
    return Response.json({accountId:id,token,scope:'web',expiresAt});
   });
   assert.equal(b.readAccountSession().expiresAt,expiresAt);
+  assert.equal(b.readAccountSession().name,'Example User');
+  assert.equal(b.readAccountSession().picture,'https://lh3.googleusercontent.com/a/example');
+  assert.ok(!JSON.stringify([...local.m]).includes('Example User'));
   assert.notEqual(local.getItem(MARKER),marker);
   await b.forgetAccountSession();
   assert.equal(local.getItem(MARKER),'signed-out');assert.equal(b.readAccountSession(),null);assert.equal(a.readAccountSession(),null);
