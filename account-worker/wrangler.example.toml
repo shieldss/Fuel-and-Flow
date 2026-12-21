@@ -1,0 +1,24 @@
+name = "fuel-and-flow-accounts"
+main = "index.js"
+compatibility_date = "2026-11-29"
+workers_dev = true
+preview_urls = false
+
+[observability]
+enabled = false
+
+[vars]
+APP_ORIGIN = "https://shieldss.github.io"
+GOOGLE_CLIENT_ID = "REPLACE.apps.googleusercontent.com"
+ALLOW_PUBLIC_SIGNUP = "false"
+ENABLE_HEALTH_SYNC = "false"
+ALLOWED_GOOGLE_SUBS = ""
+ALLOWED_GOOGLE_EMAILS = ""
+
+[[durable_objects.bindings]]
+name = "ACCOUNTS"
+class_name = "AccountOwner"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["AccountOwner"]
