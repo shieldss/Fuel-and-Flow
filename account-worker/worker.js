@@ -1,0 +1,118 @@
+// Account-based sync, separate from the legacy private SyncOwner and coach bridge.
+import {validateBackup} from '../core.js';
+const enc=new TextEncoder(),dec=new TextDecoder('utf-8',{fatal:true});
+const MAX=4*1024*1024, CHUNK=256*1024, SESSION=24*3600000;
+const hex=/^[a-f0-9]{64}$/;
+const headers={'cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer'};
+const reply=(data,status=200)=>Response.json(data,{status,headers});
+const b64=bytes=>{let s='';for(let i=0;i<bytes.length;i+=16384)s+=String.fromCharCode(...bytes.subarray(i,i+16384));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');};
+const unb64=s=>{if(typeof s!=='string'||!/^[A-Za-z0-9_-]+$/.test(s))throw Error('invalid encoding');return Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));};
+const random=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,'0')).join('');
+const sha=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(s))),n=>n.toString(16).padStart(2,'0')).join('');
+const same=(a,b)=>{if(typeof a!=='string'||typeof b!=='string'||a.length!==b.length)return false;let x=0;for(let i=0;i<a.length;i++)x|=a.charCodeAt(i)^b.charCodeAt(i);return x===0;};
+function ready(env){return hex.test(env.ACCOUNT_MASTER_KEY||'')&&hex.test(env.ACCOUNT_AUTH_KEY||'')&&!same(env.ACCOUNT_MASTER_KEY,env.ACCOUNT_AUTH_KEY)&&typeof env.GOOGLE_CLIENT_ID==='string'&&env.GOOGLE_CLIENT_ID.endsWith('.apps.googleusercontent.com')&&/^https:\/\/[^/]+$/.test(env.APP_ORIGIN||'')&&(env.ALLOW_PUBLIC_SIGNUP==='true'||!!(env.ALLOWED_GOOGLE_SUBS||env.ALLOWED_GOOGLE_EMAILS));}
+async function bounded(req,limit=MAX){let size=0,parts=[];const reader=req.body?.getReader();if(!reader)throw Error('missing body');try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>limit){await reader.cancel();throw Error('too large');}parts.push(value);}const bytes=new Uint8Array(size);let pos=0;for(const part of parts){bytes.set(part,pos);pos+=part.length;}return JSON.parse(dec.decode(bytes));}finally{reader.releaseLock();}}
+async function mac(secret,value){const key=await crypto.subtle.importKey('raw',enc.encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']);return b64(new Uint8Array(await crypto.subtle.sign('HMAC',key,enc.encode(value))));}
+export async function challenge(env,client,now=Date.now()){if(!['web','android'].includes(client))throw Error('invalid client');const body=b64(enc.encode(JSON.stringify({nonce:random(),client,expires:now+5*60000})));return {challenge:body+'.'+await mac(env.ACCOUNT_AUTH_KEY,body),nonce:JSON.parse(dec.decode(unb64(body))).nonce};}
+async function checkChallenge(env,value,now){if(typeof value!=='string'||value.length>800)throw Error('invalid challenge');const [body,signature,extra]=value.split('.');if(extra!==undefined||!same(signature,await mac(env.ACCOUNT_AUTH_KEY,body)))throw Error('invalid challenge');const p=JSON.parse(dec.decode(unb64(body)));if(!hex.test(p.nonce)||!['web','android'].includes(p.client)||p.expires<now||p.expires>now+5*60000)throw Error('expired challenge');return p;}
+let jwks=null;
+async function googleKeys(){if(jwks?.expires>Date.now())return jwks.keys;const res=await fetch('https://www.googleapis.com/oauth2/v3/certs',{redirect:'error'});if(!res.ok)throw Error('Google unavailable');const data=await res.json();if(!Array.isArray(data.keys))throw Error('invalid keys');jwks={keys:data.keys,expires:Date.now()+Math.min(3600,Number(/max-age=(\d+)/.exec(res.headers.get('cache-control')||'')?.[1])||300)*1000};return jwks.keys;}
+export async function verifyGoogleToken(token,env,nonce,{now=Date.now(),keys=googleKeys}={}){
+ if(typeof token!=='string'||token.length>15000)throw Error('invalid token');
+ const parts=token.split('.');if(parts.length!==3)throw Error('invalid token');
+ const h=JSON.parse(dec.decode(unb64(parts[0]))),p=JSON.parse(dec.decode(unb64(parts[1])));
+ if(h.alg!=='RS256'||typeof h.kid!=='string')throw Error('invalid algorithm');
+ let list=await keys(),jwk=list.find(k=>k.kid===h.kid&&k.kty==='RSA'&&(!k.alg||k.alg==='RS256'));if(!jwk&&keys===googleKeys){jwks=null;list=await keys();jwk=list.find(k=>k.kid===h.kid&&k.kty==='RSA'&&(!k.alg||k.alg==='RS256'));}if(!jwk)throw Error('unknown key');
+ const key=await crypto.subtle.importKey('jwk',jwk,{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['verify']);
+ if(!await crypto.subtle.verify('RSASSA-PKCS1-v1_5',key,unb64(parts[2]),enc.encode(parts.slice(0,2).join('.'))))throw Error('invalid signature');
+ const sec=now/1000;
+ if(!['https://accounts.google.com','accounts.google.com'].includes(p.iss)||p.aud!==env.GOOGLE_CLIENT_ID||!Number.isFinite(p.exp)||p.exp<=sec||!Number.isFinite(p.iat)||p.iat>sec+60||p.iat<sec-3600||!same(p.nonce,nonce)||typeof p.sub!=='string'||!p.sub||p.sub.length>255)throw Error('invalid claims');
+ const subs=(env.ALLOWED_GOOGLE_SUBS||'').split(',').map(x=>x.trim()).filter(Boolean),emails=(env.ALLOWED_GOOGLE_EMAILS||'').toLowerCase().split(',').map(x=>x.trim()).filter(Boolean);
+ const email=typeof p.email==='string'?p.email.toLowerCase():'';
+ // A verified third-party email is not sufficient unless Google is authoritative for it.
+ const authoritative=email.endsWith('@gmail.com')||(p.hd&&email.endsWith('@'+p.hd));
+ if(env.ALLOW_PUBLIC_SIGNUP!=='true'&&!subs.includes(p.sub)&&!(p.email_verified===true&&authoritative&&emails.includes(email)))throw Error('account not allowed');
+ return {accountId:await sha('google:'+p.sub),email:p.email_verified===true?email:'',name:typeof p.name==='string'?p.name.slice(0,150):''};
+}
+async function cryptoKey(env,accountId){const ikm=await crypto.subtle.importKey('raw',enc.encode(env.ACCOUNT_MASTER_KEY),'HKDF',false,['deriveKey']);return crypto.subtle.deriveKey({name:'HKDF',hash:'SHA-256',salt:enc.encode(accountId),info:enc.encode('fuel-flow-managed-v1')},ikm,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);}
+export async function seal(env,id,kind,rev,value){const data=enc.encode(JSON.stringify(value));if(data.length>MAX)throw Error('record too large');const iv=crypto.getRandomValues(new Uint8Array(12)),cipher=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:enc.encode(id+'|'+kind+'|'+rev)},await cryptoKey(env,id),data));return {iv:b64(iv),cipher:b64(cipher)};}
+export async function open(env,id,kind,rev,box){const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(box.iv),additionalData:enc.encode(id+'|'+kind+'|'+rev)},await cryptoKey(env,id),unb64(box.cipher));return JSON.parse(dec.decode(plain));}
+const tokenParts=token=>typeof token==='string'&&/^[a-f0-9]{64}\.[a-f0-9]{64}$/.test(token)?token.split('.'):null;
+async function readBox(storage,kind,meta){if(!meta)return null;let cipher='';for(let i=0;i<meta.count;i++){const chunk=await storage.get(kind+':'+i);if(typeof chunk!=='string')throw Error('incomplete record');cipher+=chunk;}return {iv:meta.iv,cipher};}
+async function saveBox(storage,kind,meta,box,rev){const count=Math.ceil(box.cipher.length/CHUNK);for(let i=0;i<count;i++)await storage.put(kind+':'+i,box.cipher.slice(i*CHUNK,(i+1)*CHUNK));for(let i=count;i<(meta?.count||0);i++)await storage.delete(kind+':'+i);await storage.put(kind+':meta',{iv:box.iv,count,rev});}
+export function cleanDiary(input){const clean=validateBackup(input);delete clean.lookupSettings;delete clean.backupSettings;return clean;}
+export function validateHealth(input){
+ if(input?.schemaVersion!==1||typeof input.timeZone!=='string'||input.timeZone.length>80||!Array.isArray(input.days)||input.days.length>90)throw Error('Invalid snapshot');
+ new Intl.DateTimeFormat('en-US',{timeZone:input.timeZone});
+ const dates=new Set(),num=(v,min,max)=>{if(v===null||v===undefined)return null;if(typeof v!=='number'||!Number.isFinite(v)||v<min||v>max)throw Error('Invalid metric');return v;};
+ const day=(d)=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(d?.date||'')||!Number.isFinite(Date.parse(d.date+'T00:00:00Z'))||new Date(d.date+'T00:00:00Z').toISOString().slice(0,10)!==d.date||dates.has(d.date))throw Error('Invalid date');dates.add(d.date);const steps=num(d.steps,0,1000000);if(steps!==null&&!Number.isInteger(steps))throw Error('Invalid steps');return {date:d.date,steps,sleepMinutes:num(d.sleepMinutes,0,1440),weightKg:num(d.weightKg,1,500),exerciseMinutes:num(d.exerciseMinutes,0,1440)};};
+ return {schemaVersion:1,timeZone:input.timeZone,days:input.days.map(day)};
+}
+export class AccountOwner{
+ constructor(ctx,env){this.storage=ctx.storage;this.env=env;}
+ async login(id,p){
+   if(!hex.test(id||'')||!hex.test(p?.nonce||'')||!['web','android'].includes(p.client)||!Number.isFinite(p.expires)||p.expires<Date.now())return null;
+   const secret=random(),hash=await sha(secret),now=Date.now(),scope=p.client==='android'?'health':'web';
+   const result=await this.storage.transaction(async tx=>{
+    const nonceKey='nonce:'+p.nonce;
+    if(await tx.get(nonceKey))return false;
+    for(const [key,value] of await tx.list({prefix:'nonce:'}))if(value<=now)await tx.delete(key);
+    for(const [key,value] of await tx.list({prefix:'session:'}))if(value.expires<=now)await tx.delete(key);
+    if((await tx.list({prefix:'session:'})).size>=30)return false;
+    await tx.put(nonceKey,p.expires);await tx.put('session:'+hash,{scope,expires:now+(scope==='health'?30*SESSION:SESSION)});
+    return true;
+   });if(!result)return null;
+   return {accountId:id,token:id+'.'+secret,scope,expiresAt:now+(scope==='health'?30*SESSION:SESSION)};
+ }
+ async fetch(req){const path=new URL(req.url).pathname,id=req.headers.get('x-account-id');if(!hex.test(id||''))return reply({error:'Not authorized'},401);
+  const parts=tokenParts(req.headers.get('authorization')?.replace(/^Bearer /,''));if(!parts||parts[0]!==id)return reply({error:'Not authorized'},401);
+  const sessionKey='session:'+await sha(parts[1]),session=await this.storage.get(sessionKey);if(!session||session.expires<=Date.now())return reply({error:'Sign in again'},401);
+  if(path==='/logout'&&req.method==='POST'){await this.storage.delete(sessionKey);return reply({ok:true});}
+  if(path==='/account'&&req.method==='GET')return reply({accountId:id,scope:session.scope});
+  if(path==='/session/refresh'&&req.method==='POST'){
+   if(session.scope!=='health')return reply({error:'Not authorized'},403);
+   const secret=random(),hash=await sha(secret),expires=Date.now()+30*SESSION;
+   const ok=await this.storage.transaction(async tx=>{if(!(await tx.get(sessionKey)))return false;await tx.delete(sessionKey);await tx.put('session:'+hash,{scope:'health',expires});return true;});
+   return ok?reply({accountId:id,token:id+'.'+secret,scope:'health',expiresAt:expires}):reply({error:'Sign in again'},401);
+  }
+  const kind=path==='/diary'?'diary':path==='/health/snapshot'?'health':null;
+  if(!kind)return reply({error:'Not found'},404);
+  if(kind==='health'&&this.env.ENABLE_HEALTH_SYNC!=='true')return reply({error:'Health sync not enabled'},403);
+  if(session.scope==='health'&&(kind!=='health'||!['GET','PUT'].includes(req.method)))return reply({error:'Not authorized'},403);
+  if(req.method==='GET'){
+   return this.storage.transaction(async tx=>{const meta=await tx.get(kind+':meta');const record=meta?await open(this.env,id,kind,meta.rev,await readBox(tx,kind,meta)):null;return reply({rev:meta?.rev||0,record});});
+  }
+  if(req.method!=='PUT')return reply({error:'Method not allowed'},405);
+  let p,record;try{p=await bounded(req);if(!Number.isSafeInteger(p.rev)||p.rev<0)throw Error('Invalid revision');record=kind==='diary'?cleanDiary(p.record):validateHealth(p.record);}catch{return reply({error:'Invalid or oversized record'},400);}
+  let box;try{box=await seal(this.env,id,kind,p.rev+1,record);}catch{return reply({error:'Invalid or oversized record'},400);}
+  return this.storage.transaction(async tx=>{
+   const live=await tx.get(sessionKey);if(!live||live.expires<=Date.now())return reply({error:'Sign in again'},401);
+   const meta=await tx.get(kind+':meta'),rev=meta?.rev||0;if(rev!==p.rev)return reply({error:'Record changed',rev},409);
+   await saveBox(tx,kind,meta,box,rev+1);return reply({rev:rev+1});
+  });
+ }
+}
+export default {async fetch(req,env){
+ const origin=req.headers.get('origin'),cors=origin===env.APP_ORIGIN?{'access-control-allow-origin':origin,'vary':'Origin','access-control-allow-methods':'GET, PUT, POST, OPTIONS','access-control-allow-headers':'Authorization, Content-Type'}:{};
+ const wrap=res=>new Response(res.body,{status:res.status,headers:{...Object.fromEntries(res.headers),...cors}});
+ if(origin&&origin!==env.APP_ORIGIN)return wrap(reply({error:'Origin not permitted'},403));
+ if(req.method==='OPTIONS')return new Response(null,{status:204,headers:{...headers,...cors}});
+ if(!ready(env))return wrap(reply({error:'Account sync not configured'},503));
+ const path=new URL(req.url).pathname;
+ try{
+  if(path==='/v1/auth/challenge'&&req.method==='POST'){const p=await bounded(req,1000);if((origin&&p.client!=='web')||(!origin&&p.client!=='android'))return wrap(reply({error:'Invalid client'},400));return wrap(reply(await challenge(env,p.client)));}
+  if(path==='/v1/auth/google'&&req.method==='POST'){
+   const p=await bounded(req,20000),c=await checkChallenge(env,p.challenge,Date.now());if((origin&&c.client!=='web')||(!origin&&c.client!=='android'))return wrap(reply({error:'Invalid client'},400));
+   const user=await verifyGoogleToken(p.idToken,env,c.nonce);
+   const store=env.ACCOUNTS.get(env.ACCOUNTS.idFromName(user.accountId));
+   // Private Durable Object RPC binding, not an HTTP destination. No Google token, email or name is sent to storage.
+   const session=await store.login(user.accountId,{client:c.client,nonce:c.nonce,expires:c.expires});
+   return wrap(session?reply({...session,email:user.email,name:user.name}):reply({error:'Sign-in expired or device limit reached'},409));
+  }
+  if(!['/v1/account','/v1/diary','/v1/health/snapshot','/v1/auth/logout','/v1/auth/refresh'].includes(path))return wrap(reply({error:'Not found'},404));
+  const auth=req.headers.get('authorization'),parts=tokenParts(auth?.replace(/^Bearer /,''));if(!parts)return wrap(reply({error:'Not authorized'},401));
+  const [id]=parts,store=env.ACCOUNTS.get(env.ACCOUNTS.idFromName(id));
+  const route=path==='/v1/auth/logout'?'/logout':path==='/v1/auth/refresh'?'/session/refresh':path.slice(3);
+  return wrap(await store.fetch(new URL(route,req.url),{method:req.method,headers:{'x-account-id':id,authorization:auth},...(!['GET','HEAD'].includes(req.method)&&req.body?{body:req.body}:{})}));
+ }catch{return wrap(reply({error:'Request could not be completed'},path.startsWith('/v1/auth/')?401:500));}
+}};

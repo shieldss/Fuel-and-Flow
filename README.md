@@ -407,3 +407,7 @@ Today → Timeline adds cumulative hydration checkpoints scaled to the daily hyd
 ### Optional private device sync
 
 The app is local-first and needs no account. Owners who run their own Cloudflare Worker can enable encrypted cross-device sync from **More → Backups & data**. See the [private sync setup guide](sync-worker/README.md). This is separate from the optional ChatGPT and push-notification connections.
+
+### Optional Google account sync (staged)
+
+Account-based sync uses Google sign-in and server-managed encryption in a separate Cloudflare Worker. The existing private device sync remains available; account sync is disabled until configured. See [Account Worker deployment and migration](account-worker/README.md). No Health Connect data is uploaded by this release.
