@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {dateKey,nextWeek,range,addDays} from '../core.js';
+import {dateKey,nextWeek,range,addDays,emptyState} from '../core.js';
 class Element {constructor(){this.innerHTML='';this.value='';this.style={};this.dataset={};this.listeners={};this.textContent='';this.attributes={};this.classList={toggle(){}};}addEventListener(event,fn){this.listeners[event]=fn;}querySelectorAll(selector){if(!/^\[data-(?:(?:edit|delete)-usual|meal-mode|training-day|import-step|gap-meal)\]$/.test(selector))return [];const key=selector.slice(1,-1);this.rows??=new Map();return [...this.innerHTML.matchAll(new RegExp(key+'="([^"]+)"','g'))].map(m=>{const id=key+'-'+m[1];if(!this.rows.has(id))this.rows.set(id,new Element());const row=this.rows.get(id);const attr=key.slice(5).replace(/-([a-z])/g,(_,c)=>c.toUpperCase());row.dataset[attr]=m[1];return row;});}setAttribute(key,value){this.attributes[key]=value;}get isConnected(){return true;}querySelector(selector){return document.querySelector(selector);}showModal(){this.open=true;}close(){this.open=false;}focus(){}select(){}click(){} append(el){this.lastChild=el;}}
 const elems=new Map();global.document={body:{classList:{toggle(){}}},querySelector:s=>{if(!elems.has(s))elems.set(s,new Element());const el=elems.get(s);if(s==='#meal-form')el.innerHTML=elems.get('#modal')?.innerHTML||'';return el;},createElement:()=>new Element()};
-const memory=new Map();global.localStorage={getItem:k=>memory.get(k),setItem:(k,v)=>memory.set(k,v)};
+const memory=new Map();const legacySeed=emptyState();legacySeed.profile.theme='light';memory.set('fuel-and-flow-v1',JSON.stringify(legacySeed));global.localStorage={getItem:k=>memory.get(k),setItem:(k,v)=>memory.set(k,v)};
 global.window={addEventListener(){},scrollTo(){}};global.matchMedia=()=>({matches:false,addEventListener(){}});global.FormData=class {constructor(form){this.items=Object.entries(form.values||{});}[Symbol.iterator](){return this.items[Symbol.iterator]();}get(k){return this.getAll(k)[0]??null;}getAll(k){return this.items.filter(([key])=>key===k).flatMap(([,v])=>Array.isArray(v)?v:[v]);} };
 const storage=()=>JSON.parse(memory.get('fuel-and-flow-v1'));
 const element=s=>document.querySelector(s);
@@ -653,4 +653,34 @@ test('Material Health is selectable and provides customizable overview and filte
  await click({action:'nav',view:'settings',panel:'app'});
  element('#settings').onsubmit({preventDefault(){},target:{values:{theme:previous}}});
  assert.equal(storage().profile.theme,previous);
+});
+
+test('Material Health redesign groups logging, uses meal cards, and provides the account menu',async()=>{
+ const fixture=emptyState(),date=dateKey();fixture.profile.name='Design test';fixture.profile.theme='material-health-light';
+ fixture.plans[date]={meals:[{id:'mh-breakfast',name:'Protein oats',portion:'1 bowl',time:'09:00',calories:420,protein:35,carbs:45,fat:12}],notes:''};
+ memory.set('fuel-and-flow-v1',JSON.stringify(fixture));
+ await import('../app.js?material-health-redesign');
+ await click({action:'nav',view:'today',panel:'overview'});
+ const dashboard=element('#app').innerHTML;
+ assert.match(dashboard,/mh-date-picker/);assert.match(dashboard,/mh-segmented/);assert.match(dashboard,/data-panel="log"/);
+ assert.match(dashboard,/mh-checkin-primary/);assert.match(dashboard,/mh-nutrition-hero/);
+ assert.match(dashboard,/icons\/logo.svg\?v=2.24.49/);
+ await click({action:'section',group:'today',panel:'log'});
+ assert.match(element('#app').innerHTML,/Log your day/);
+ assert.match(element('#app').innerHTML,/mh-log-grid/);
+ await click({action:'section',group:'today',panel:'hydration'});
+ assert.match(element('#app').innerHTML,/mh-log-subnav/);
+ await click({action:'nav',view:'plan',panel:'meals'});
+ await click({action:'plan-day',date});
+ assert.match(element('#app').innerHTML,/mh-week-strip/);
+ assert.match(element('#app').innerHTML,/Protein oats/);
+ assert.match(element('#app').innerHTML,/Log meal/);
+ await click({action:'quick-eat',date,id:'mh-breakfast'});
+ assert.equal(storage().days[date].meals[0].planMealId,'mh-breakfast');
+ assert.equal(storage().days[date].meals[0].calories,420);
+ assert.match(element('#app').innerHTML,/Logged/);
+ await click({action:'material-account-menu'});
+ assert.match(element('#modal').innerHTML,/Account & Health Connect/);
+ assert.match(element('#modal').innerHTML,/Design test/);
+ element('#modal').close();
 });

@@ -35,3 +35,10 @@ test('trend filters preserve missing values and use only recorded samples',()=>{
  assert.deepEqual(seriesStats(metricSeries(rows,'sleep','all')),{count:2,average:8,latest:9,total:16});
  assert.deepEqual(seriesStats(metricSeries(rows,'weight')),{count:0,average:null,latest:null,total:null});
 });
+
+test('fresh installations use Material Health and three water sizes; legacy selections survive',()=>{
+ const fresh=emptyState();assert.equal(fresh.profile.theme,'material-health-light');assert.deepEqual(fresh.quickPrefs.waterOz,[8,16,24]);
+ const older=structuredClone(fresh);older.profile.theme='light';older.quickPrefs.waterOz=[16,24];
+ assert.deepEqual(validateBackup(older).quickPrefs.waterOz,[16,24]);assert.equal(validateBackup(older).profile.theme,'light');
+ assert.deepEqual(cleanDiary(recordForAccount(fresh)).quickPrefs.waterOz,[8,16,24]);
+});
