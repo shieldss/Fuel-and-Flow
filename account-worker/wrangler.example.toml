@@ -9,7 +9,7 @@ enabled = false
 
 [vars]
 APP_ORIGIN = "https://shieldss.github.io"
-GOOGLE_CLIENT_ID = "REPLACE.apps.googleusercontent.com"
+GOOGLE_CLIENT_ID = "525193297040-9ei7bn19cm47qn9acn91tv801bjpbg1j.apps.googleusercontent.com"
 ALLOW_PUBLIC_SIGNUP = "false"
 ENABLE_HEALTH_SYNC = "false"
 ALLOWED_GOOGLE_SUBS = ""
