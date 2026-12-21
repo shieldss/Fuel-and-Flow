@@ -93,9 +93,13 @@ test('sign-in endpoint distinguishes challenge rejection, verified account rejec
  const liveEnv={...env,ACCOUNTS:{idFromName:x=>x,get:()=>({login:(...args)=>{storeCalls++;return owner.login(...args);}})}};
  const call=(challenge,idToken,e=liveEnv)=>worker.fetch(new Request('https://example.com/v1/auth/google',{method:'POST',headers:{origin:env.APP_ORIGIN},body:JSON.stringify({challenge,idToken})}),e);
  try{
-  globalThis.fetch=async url=>{assert.equal(url,'https://www.googleapis.com/oauth2/v3/certs');return Response.json({keys:[jwk]});};
+  globalThis.fetch=async (url,options)=>{assert.equal(url,'https://www.googleapis.com/oauth2/v3/certs');assert.equal(options.redirect,'manual');return Response.json({keys:[jwk]});};
   const valid=await jwt(payload);
-  let r=await call(c.challenge+'bad',valid);assert.equal(r.status,401);assert.equal((await r.json()).code,'challenge_invalid');
+  const goodFetch=globalThis.fetch;
+  globalThis.fetch=async (url,options)=>{assert.equal(options.redirect,'manual');return new Response(null,{status:302,headers:{Location:'https://example.invalid/keys'}});};
+  let r=await call(c.challenge,valid);assert.equal(r.status,503);assert.equal((await r.json()).code,'google_keys_unavailable');
+  assert.equal(storeCalls,0);globalThis.fetch=goodFetch;
+  r=await call(c.challenge+'bad',valid);assert.equal(r.status,401);assert.equal((await r.json()).code,'challenge_invalid');
   r=await call((await challenge(env,'web',now-360000)).challenge,valid);assert.equal((await r.json()).code,'challenge_expired');
   for(const [patch,code,status] of [[{aud:'different'},'google_client_mismatch',401],[{nonce:'different'},'google_nonce_mismatch',401],[{email:'other@example.invalid'},'google_account_not_allowed',403]]){
    r=await call(c.challenge,await jwt({...payload,...patch}));assert.equal(r.status,status);assert.equal((await r.json()).code,code);
