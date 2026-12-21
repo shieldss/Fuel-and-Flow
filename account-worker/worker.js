@@ -1,7 +1,7 @@
 // Account-based sync, separate from the legacy private SyncOwner and coach bridge.
 import {validateBackup} from '../core.js';
 const enc=new TextEncoder(),dec=new TextDecoder('utf-8',{fatal:true});
-const MAX=4*1024*1024, CHUNK=256*1024, SESSION=24*3600000;
+const MAX=4*1024*1024, CHUNK=256*1024, SESSION=24*3600000, WEB_IDLE=30*SESSION, WEB_MAX=180*SESSION;
 const hex=/^[a-f0-9]{64}$/;
 const headers={'cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer'};
 const reply=(data,status=200)=>Response.json(data,{status,headers});
@@ -64,10 +64,10 @@ export class AccountOwner{
     for(const [key,value] of await tx.list({prefix:'nonce:'}))if(value<=now)await tx.delete(key);
     for(const [key,value] of await tx.list({prefix:'session:'}))if(value.expires<=now)await tx.delete(key);
     if((await tx.list({prefix:'session:'})).size>=30)return false;
-    await tx.put(nonceKey,p.expires);await tx.put('session:'+hash,{scope,expires:now+(scope==='health'?30*SESSION:SESSION)});
+    await tx.put(nonceKey,p.expires);await tx.put('session:'+hash,{scope,expires:now+WEB_IDLE,...(scope==='web'?{createdAt:now}:{})});
     return true;
    });if(!result)return null;
-   return {accountId:id,token:id+'.'+secret,scope,expiresAt:now+(scope==='health'?30*SESSION:SESSION)};
+   return {accountId:id,token:id+'.'+secret,scope,expiresAt:now+WEB_IDLE};
  }
  async fetch(req){const path=new URL(req.url).pathname,id=req.headers.get('x-account-id');if(!hex.test(id||''))return reply({error:'Not authorized'},401);
   const parts=tokenParts(req.headers.get('authorization')?.replace(/^Bearer /,''));if(!parts||parts[0]!==id)return reply({error:'Not authorized'},401);
@@ -75,6 +75,18 @@ export class AccountOwner{
   if(path==='/logout'&&req.method==='POST'){await this.storage.delete(sessionKey);return reply({ok:true});}
   if(path==='/account'&&req.method==='GET')return reply({accountId:id,scope:session.scope});
   if(path==='/session/refresh'&&req.method==='POST'){
+   if(session.scope==='web'){
+    // Extend the same session, avoiding rotation races between browser tabs.
+    const refreshed=await this.storage.transaction(async tx=>{
+     const live=await tx.get(sessionKey),now=Date.now();
+     if(!live||live.scope!=='web'||live.expires<=now)return null;
+     const createdAt=live.createdAt??Math.min(now,live.expires-SESSION);
+     const expires=Math.min(now+WEB_IDLE,createdAt+WEB_MAX);
+     if(expires<=now)return null;
+     await tx.put(sessionKey,{...live,createdAt,expires});return expires;
+    });
+    return refreshed?reply({accountId:id,token:parts.join('.'),scope:'web',expiresAt:refreshed}):reply({error:'Sign in again'},401);
+   }
    if(session.scope!=='health')return reply({error:'Not authorized'},403);
    const secret=random(),hash=await sha(secret),expires=Date.now()+30*SESSION;
    const ok=await this.storage.transaction(async tx=>{if(!(await tx.get(sessionKey)))return false;await tx.delete(sessionKey);await tx.put('session:'+hash,{scope:'health',expires});return true;});

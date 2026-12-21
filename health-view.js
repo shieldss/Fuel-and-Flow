@@ -1,4 +1,4 @@
-import {readAccountSession,getHealthConsent,setHealthConsent,getHealthSnapshot} from './account-sync.js?v=2.24.45';
+import {readAccountSession,getHealthConsent,setHealthConsent,getHealthSnapshot} from './account-sync.js?v=2.24.46';
 // Imported values stay in memory; a manual diary entry always takes priority.
 let snapshot=null;
 export function healthDay(date){

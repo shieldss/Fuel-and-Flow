@@ -1,11 +1,11 @@
-import {bindHealthConnect,healthDay,effectiveCheckin,healthExercise,healthSourceIcon,healthUpdatedAt} from './health-view.js?v=2.24.45';
-import {accountConfigured,readAccountBinding,readAccountSession,saveAccountSession,bindAccount,forgetAccountSession,accountPair,recordForAccount,applyAccountSettings,getAccountCloud,putAccountCloud,exchangeGoogleToken,endAccountSession,renderGoogleButton} from './account-sync.js?v=2.24.45';
+import {bindHealthConnect,healthDay,effectiveCheckin,healthExercise,healthSourceIcon,healthUpdatedAt} from './health-view.js?v=2.24.46';
+import {accountConfigured,readAccountBinding,readAccountSession,saveAccountSession,restoreAccountSession,renewAccountSession,ACCOUNT_SESSION_MARKER,bindAccount,forgetAccountSession,accountPair,recordForAccount,applyAccountSettings,getAccountCloud,putAccountCloud,exchangeGoogleToken,endAccountSession,renderGoogleButton} from './account-sync.js?v=2.24.46';
 import {weeklyTaskFromHash,readWeeklyTaskLink,saveWeeklyTaskLink} from './weekly-task-link.js?v=2.24.35';
 import {prepareAutomaticPlan} from './auto-plan.js?v=2.24.34';
 import {SYNC_KEY,normalizePair,readPair,recordForSync,applyDeviceSettings,sameValue,mergeRecords,getCloud,putCloud,getSyncBase,setSyncBase,clearSyncBase} from './device-sync.js?v=2.24.34';
 import {hydrationGuide,hydrationSchedules} from './hydration-checkpoints.js?v=2.24.33';
 import {refreshLiquidGlass} from './liquid-glass-theme.js?v=2.24.29';
-import {APP_VERSION,checkPublishedRelease} from './app-updates.js?v=2.24.45';
+import {APP_VERSION,checkPublishedRelease} from './app-updates.js?v=2.24.46';
 import {connectedReview,reviewPeriods,reviewWindow} from './coach-review.js?v=2.24.26';
 import {readConnection,normalizeConnection,saveConnection,forgetConnection,coachRequest,coachReviewRequest,cancelCoachReview,clearCoachReview,coachWeeklyRequest} from './coach-connection.js?v=2.24.30';
 import {weeklySnapshot,readWeeklyConsent,WEEKLY_KEY,WEEKLY_LEASE} from './coach-weekly.js?v=2.24.30';
@@ -887,18 +887,18 @@ const syncPut=(pair,rev,record)=>pair.kind==='account'?putAccountCloud(pair,rev,
 let accountNote='';
 function accountHTML(){
  const session=readAccountSession(),binding=readAccountBinding(),privatePair=readPair();
- return `<section class="card focus-card"><div class="card-head"><h2>Fuel & Flow account</h2><span class="pill">${session?'Signed in':binding?'Signed out':'Optional'}</span></div><p class="small muted">Sign in with Google to sync your diary and settings. Account data is encrypted with server-managed keys; the private sync key is not required. Health Connect and ChatGPT sharing remain separate.</p><p id="account-status" class="small" role="status">${esc(accountNote||(session?session.email||session.name||'Google account':binding?'Sign in with the same account to resume sync. Your local diary remains on this browser.':'Local-only use is available.'))}</p>${!accountConfigured()?'<p class="small muted">Account service not configured by the application owner yet.</p>':privatePair?'<p class="small muted">Finish your private sync, export a backup, then forget the old pairing before linking an account.</p>':session?`<div class="actions"><button type="button" class="btn" id="account-sync-now">${session.active?'Sync now':'Preview first sync'}</button><button type="button" class="btn secondary" id="account-logout">Sign out</button></div><p class="small muted">Signing out stops cloud sync but keeps the local diary. This browser is reserved for this account after first sync.</p><p class="small" id="account-sync-detail">${esc(deviceNote)}</p>`:'<button class="btn" id="account-sign-in" type="button">Sign in with Google</button><div id="account-google-button"></div>'}</section>`;
+ return `<section class="card focus-card"><div class="card-head"><h2>Fuel & Flow account</h2><span class="pill">${session?'Signed in':binding?'Signed out':'Optional'}</span></div><p class="small muted">Sign in with Google to sync your diary and settings. This browser remembers your account and renews active sessions. Account data is encrypted with server-managed keys; the private sync key is not required. Health Connect and ChatGPT sharing remain separate.</p><p id="account-status" class="small" role="status">${esc(accountNote||(session?session.email||session.name||'Google account':binding?'Sign in with the same account to resume sync. Your local diary remains on this browser.':'Local-only use is available.'))}</p>${!accountConfigured()?'<p class="small muted">Account service not configured by the application owner yet.</p>':privatePair?'<p class="small muted">Finish your private sync, export a backup, then forget the old pairing before linking an account.</p>':session?`<div class="actions"><button type="button" class="btn" id="account-sync-now">${session.active?'Sync now':'Preview first sync'}</button><button type="button" class="btn secondary" id="account-logout">Sign out</button></div><p class="small muted">Signing out stops cloud sync but keeps the local diary. This browser is reserved for this account after first sync.</p><p class="small" id="account-sync-detail">${esc(deviceNote)}</p>`:'<button class="btn" id="account-sign-in" type="button">Sign in with Google</button><div id="account-google-button"></div>'}</section>`;
 }
 function accountStatus(note){accountNote=note;const el=$('#account-status');if(el)el.textContent=note;}
 function bindAccountUI(){
  const login=$('#account-sign-in'),sync=$('#account-sync-now'),logout=$('#account-logout');
  if(login)login.onclick=async()=>{if(deviceBusy||readPair())return;login.disabled=true;try{await renderGoogleButton($('#account-google-button'),async(challenge,credential)=>{
-   if(readPair()||deviceBusy)return;deviceBusy=true;try{const session=await exchangeGoogleToken(challenge,credential);saveAccountSession(session);accountStatus('Signed in. Preview the first sync before uploading local data.');render();}catch(e){accountStatus(e.message);login.disabled=false;const button=$('#account-google-button');if(button)button.replaceChildren();}finally{deviceBusy=false;}
+   if(readPair()||deviceBusy)return;deviceBusy=true;try{const session=await exchangeGoogleToken(challenge,credential);const persistent=await saveAccountSession(session);accountStatus(persistent?(readAccountSession()?.active?'Signed in. Your account will stay connected on this device.':'Signed in. Preview the first sync before uploading local data.'):'Signed in for this tab. Browser storage did not allow remembering your session.');render();}catch(e){accountStatus(e.message);login.disabled=false;const button=$('#account-google-button');if(button)button.replaceChildren();}finally{deviceBusy=false;}
   });}catch(e){accountStatus(e.message);login.disabled=false;}};
  if(sync)sync.onclick=()=>void runDeviceSync({manual:true});
  if(logout)logout.onclick=()=>{if(deviceBusy)return;confirmDialog('Sign out?','Local data stays in this browser; automatic account sync stops. Use a separate browser profile for another account.',async()=>{
   const session=readAccountSession();if(deviceBusy)return;deviceBusy=true;clearTimeout(deviceTimer);let note='Signed out. Local diary preserved.';
-  try{if(session)await endAccountSession(session);}catch{note='Signed out on this device; server revocation could not be confirmed.';}finally{forgetAccountSession();deviceBusy=false;accountStatus(note);render();}
+  try{if(session)await endAccountSession(session);}catch{note='Signed out on this device; server revocation could not be confirmed.';}finally{await forgetAccountSession();deviceBusy=false;accountStatus(note);render();}
  });};
 }
 function deviceSyncHTML(){
@@ -1398,7 +1398,23 @@ async function checkForUpdate({quiet=false}={}){
  }
 }
 onPushStatus(()=>{const el=$('#push-status');if(el)el.textContent=pushError()||(readPushPreferences().enabled?(describeReminderSync(latestPushSync())||'Reminders enabled.'):'Reminders off.');});
-render();queueWeeklySync();queueDeviceSync();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(registration=>{
+let maintainingAccount=false;
+async function maintainAccountSession(){
+ if(maintainingAccount||deviceBusy)return;
+ maintainingAccount=true;
+ const before=readAccountSession();
+ try{
+  await restoreAccountSession();
+  if(globalThis.navigator?.onLine!==false)await renewAccountSession();
+  const after=readAccountSession();
+  if(before?.token!==after?.token){
+   if(!after)accountNote='';
+   if(!dirtyView&&!overviewCheckinEdit&&!$('#modal')?.open)render();
+   queueDeviceSync();
+  }
+ }catch{}finally{maintainingAccount=false;}
+}
+render();void maintainAccountSession();queueWeeklySync();queueDeviceSync();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(registration=>{
  swRegistration=registration;
  void navigator.serviceWorker.ready.then(syncMealReminder);
  if(registration.waiting)void checkForUpdate({quiet:true});
@@ -1434,6 +1450,11 @@ window.addEventListener('storage',event=>{if(event.key===KEY||event.key==='fuel-
 window.addEventListener('online',queueWeeklySync);
 window.addEventListener('pageshow',queueWeeklySync);
 
+window.addEventListener('online',()=>void maintainAccountSession());
+window.addEventListener('pageshow',()=>void maintainAccountSession());
+document.addEventListener?.('visibilitychange',()=>{if(!document.hidden)void maintainAccountSession();});
+window.setInterval?.(()=>{if(!document.hidden)void maintainAccountSession();},180000);
+window.addEventListener('storage',event=>{if(event.key===ACCOUNT_SESSION_MARKER){clearTimeout(deviceTimer);accountNote='';if(!dirtyView&&!overviewCheckinEdit&&!$('#modal')?.open)render();void maintainAccountSession();}});
 window.addEventListener('online',queueDeviceSync);
 window.addEventListener('pageshow',queueDeviceSync);
 document.addEventListener?.('visibilitychange',()=>{if(!document.hidden)queueDeviceSync();});
