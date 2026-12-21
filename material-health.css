@@ -381,3 +381,55 @@ body[data-theme="material-health"] .mh-timeline-swipe.swipe-open .meal-front{tra
 body[data-theme="material-health"] .mh-timeline-swipe[data-swipe-width="144"].swipe-open .meal-front{transform:translateX(min(144px,100%))}
 body[data-theme="material-health"] .mh-timeline-swipe[data-swipe-width="144"] .swipe-action{flex-basis:50%}
 @media(min-width:701px){body[data-theme="material-health"] .mh-timeline-swipe .swipe-action{flex-basis:33%;font-size:9px}}
+
+/* Full timeline uses the same semantic surfaces and rounded geometry as Today. */
+body[data-theme="material-health"] .fuel-timeline{--fuel-amber:var(--mh-amber-ink);--fuel-amber-bg:var(--mh-amber);--fuel-amber-line:var(--mh-amber-ink);--fuel-teal:var(--mh-water-ink);--fuel-teal-bg:var(--mh-water);--fuel-purple:var(--mh-next-ink);--fuel-purple-bg:var(--mh-next);background:transparent;padding:0;margin-top:0!important}
+body[data-theme="material-health"] .fuel-timeline>.card-head{margin-bottom:12px}
+body[data-theme="material-health"] .fuel-timeline .fuel-legend{gap:8px}
+body[data-theme="material-health"] .fuel-timeline .fuel-legend>span{background:var(--surface);padding:7px 11px;border-radius:999px}
+body[data-theme="material-health"] .fuel-timeline .fuel-check{background:var(--mh-sleep);border:0;border-radius:24px;padding:18px;text-align:left}
+body[data-theme="material-health"] .fuel-timeline .fuel-energy-readings{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+body[data-theme="material-health"] .fuel-timeline .fuel-energy-reading{background:var(--surface);border-radius:16px;padding:12px}
+body[data-theme="material-health"] .fuel-timeline .fuel-energy-reading dd{font-size:clamp(16px,3vw,25px)}
+body[data-theme="material-health"] .fuel-timeline .fuel-plan-summary{background:var(--mh-food);border:0;border-radius:24px;padding:20px}
+body[data-theme="material-health"] .fuel-timeline .hydration-plan{background:var(--mh-water)}
+body[data-theme="material-health"] .fuel-timeline .fuel-status{background:var(--surface);border:0;border-radius:18px;padding:16px}
+body[data-theme="material-health"] .fuel-timeline .fuel-status:is(.below,.above,.outside){background:var(--mh-amber)}
+body[data-theme="material-health"] .fuel-timeline .fuel-status.met{color:var(--mh-food-ink)}
+body[data-theme="material-health"] .fuel-timeline .fuel-plan-summary details{background:var(--surface);border:0;border-radius:16px;padding:12px}
+body[data-theme="material-health"] .fuel-timeline .fuel-event{--event-bg:var(--mh-food);--event-ink:var(--mh-food-ink);grid-template-columns:42px minmax(0,1fr);gap:12px;padding-bottom:14px}
+body[data-theme="material-health"] .fuel-timeline .fuel-event.drink{--event-bg:var(--mh-water);--event-ink:var(--mh-water-ink)}
+body[data-theme="material-health"] .fuel-timeline .fuel-event.workout{--event-bg:var(--mh-next);--event-ink:var(--mh-next-ink)}
+body[data-theme="material-health"] .fuel-timeline .fuel-event.gap{--event-bg:var(--mh-amber);--event-ink:var(--mh-amber-ink)}
+body[data-theme="material-health"] .fuel-timeline .fuel-event.checkpoint{--event-bg:var(--mh-food);--event-ink:var(--mh-food-ink)}
+body[data-theme="material-health"] .fuel-timeline .fuel-event .event-symbol{width:42px;height:42px;border:0;border-radius:15px;background:var(--event-bg);color:var(--event-ink);box-shadow:none}
+body[data-theme="material-health"] .fuel-timeline .event-symbol svg{width:23px;height:23px}
+body[data-theme="material-health"] .fuel-timeline .fuel-event:not(:last-child)::before{left:20px;top:42px;bottom:-14px;width:2px;background:var(--line);border:0}
+body[data-theme="material-health"] .fuel-timeline .fuel-event:is(.gap,.fuel-gap-active):not(:last-child)::before{background:none;border-left:2px dashed var(--mh-amber-ink);width:0}
+body[data-theme="material-health"] .fuel-timeline .fuel-event .fuel-event-card{background:var(--event-bg);border:0;border-radius:20px;box-shadow:none;padding:16px}
+body[data-theme="material-health"] .fuel-timeline .fuel-event .timeline-swipe{border:0;border-radius:20px;box-shadow:none;overflow:hidden}
+body[data-theme="material-health"] .fuel-timeline .fuel-event .timeline-swipe .meal-front{border-radius:20px}
+body[data-theme="material-health"] .fuel-timeline .timeline-kind{background:var(--surface);color:var(--event-ink);border-radius:999px;padding:5px 10px}
+body[data-theme="material-health"] .fuel-timeline .timeline-clock{font-size:13px}
+body[data-theme="material-health"] .fuel-timeline .fuel-event-card h3{font-size:17px;line-height:1.35}
+body[data-theme="material-health"] .fuel-timeline .fuel-tally{background:var(--surface);border:0;border-radius:14px;padding:12px}
+body[data-theme="material-health"] .fuel-timeline .fuel-tally strong{color:var(--mh-food-ink)}
+body[data-theme="material-health"] .fuel-timeline .checkpoint-macros{gap:10px}
+body[data-theme="material-health"] .fuel-timeline .checkpoint-macro{background:var(--surface);border-radius:14px;padding:10px}
+body[data-theme="material-health"] .fuel-timeline .checkpoint-macro .track{height:8px;border-radius:999px;background:var(--mh-track)}
+body[data-theme="material-health"] .fuel-timeline .checkpoint-macro .track i{border-radius:999px;background:var(--mh-food-ink)}
+body[data-theme="material-health"] .fuel-timeline .checkpoint-macro:nth-child(2) .track i{background:var(--mh-protein)}
+body[data-theme="material-health"] .fuel-timeline .checkpoint-macro:nth-child(3) .track i{background:var(--mh-carb)}
+body[data-theme="material-health"] .fuel-timeline .checkpoint-macro:nth-child(4) .track i{background:var(--mh-fat)}
+body[data-theme="material-health"] .fuel-timeline :is(.fuel-gap-summary,.gap-training-note,.pill){border-radius:999px}
+body[data-theme="material-health"] .fuel-timeline .fuel-gap-summary{border-radius:16px}
+body[data-theme="material-health"] .fuel-timeline .fuel-legend .meal,body[data-theme="material-health"] .fuel-timeline .fuel-legend .checkpoint{color:var(--mh-food-ink)}
+@media(max-width:700px){
+ body[data-theme="material-health"] .fuel-timeline .fuel-event{grid-template-columns:36px minmax(0,1fr);gap:8px}
+ body[data-theme="material-health"] .fuel-timeline .fuel-event .event-symbol{width:36px;height:36px;border-radius:13px}
+ body[data-theme="material-health"] .fuel-timeline .fuel-event:not(:last-child)::before{left:17px;top:36px}
+ body[data-theme="material-health"] .fuel-timeline .fuel-event .fuel-event-card{padding:12px}
+ body[data-theme="material-health"] .fuel-timeline .fuel-plan-summary{padding:15px}
+ body[data-theme="material-health"] .fuel-timeline .fuel-energy-reading{padding:8px}
+ body[data-theme="material-health"] .fuel-timeline .checkpoint-macro{padding:8px}
+}
