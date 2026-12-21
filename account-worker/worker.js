@@ -1,5 +1,6 @@
 // Account-based sync, separate from the legacy private SyncOwner and coach bridge.
 import {validateBackup} from '../core.js';
+import {googleProfilePhoto} from '../account-profile.js';
 const enc=new TextEncoder(),dec=new TextDecoder('utf-8',{fatal:true});
 const MAX=4*1024*1024, CHUNK=256*1024, SESSION=24*3600000, WEB_IDLE=30*SESSION, WEB_MAX=180*SESSION;
 const hex=/^[a-f0-9]{64}$/;
@@ -37,7 +38,7 @@ export async function verifyGoogleToken(token,env,nonce,{now=Date.now(),keys=goo
  // A verified third-party email is not sufficient unless Google is authoritative for it.
  const authoritative=email.endsWith('@gmail.com')||(p.hd&&email.endsWith('@'+p.hd));
  if(env.ALLOW_PUBLIC_SIGNUP!=='true'&&!subs.includes(p.sub)&&!(p.email_verified===true&&authoritative&&emails.includes(email)))throw new LoginError('google_account_not_allowed',403);
- return {accountId:await sha('google:'+p.sub),email:p.email_verified===true?email:'',name:typeof p.name==='string'?p.name.slice(0,150):''};
+ return {accountId:await sha('google:'+p.sub),email:p.email_verified===true?email:'',name:typeof p.name==='string'?p.name.trim().slice(0,150):'',picture:googleProfilePhoto(p.picture)};
 }
 async function cryptoKey(env,accountId){const ikm=await crypto.subtle.importKey('raw',enc.encode(env.ACCOUNT_MASTER_KEY),'HKDF',false,['deriveKey']);return crypto.subtle.deriveKey({name:'HKDF',hash:'SHA-256',salt:enc.encode(accountId),info:enc.encode('fuel-flow-managed-v1')},ikm,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);}
 export async function seal(env,id,kind,rev,value){const data=enc.encode(JSON.stringify(value));if(data.length>MAX)throw Error('record too large');const iv=crypto.getRandomValues(new Uint8Array(12)),cipher=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:enc.encode(id+'|'+kind+'|'+rev)},await cryptoKey(env,id),data));return {iv:b64(iv),cipher:b64(cipher)};}
@@ -180,7 +181,7 @@ export default {async fetch(req,env){
     const store=env.ACCOUNTS.get(env.ACCOUNTS.idFromName(user.accountId));
     // Private Durable Object RPC binding, not an HTTP destination.
     const session=await store.login(user.accountId,{client:c.client,nonce:c.nonce,expires:c.expires});
-    return wrap(session?reply({...session,email:user.email,name:user.name}):reply({error:'Sign-in expired or device limit reached',code:'session_not_created'},409));
+    return wrap(session?reply({...session,email:user.email,name:user.name,picture:user.picture}):reply({error:'Sign-in expired or device limit reached',code:'session_not_created'},409));
    }catch{return wrap(loginFailure(null,'account_storage_unavailable',503));}
   }
   if(!['/v1/account','/v1/diary','/v1/health/snapshot','/v1/health/consent','/v1/auth/logout','/v1/auth/refresh'].includes(path))return wrap(reply({error:'Not found'},404));
