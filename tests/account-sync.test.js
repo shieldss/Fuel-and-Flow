@@ -138,3 +138,19 @@ test('health consent, separate scopes, revision deduplication, deletion and gene
  assert.equal((await call('snapshot','PUT',upload,android)).status,409);
  assert.deepEqual(await (await owner.fetch(req('/diary','GET',null,web.token))).json(),{rev:0,record:null});
 });
+
+test('web sessions remain signed in for 30 days, renew in place, and revoke on sign-out',async()=>{
+ const storage=new Storage(),owner=new AccountOwner({storage},env);
+ const web=await owner.login(id,{client:'web',nonce:token,expires:Date.now()+300000});
+ assert.ok(web.expiresAt-Date.now()>29*86400000);
+ const r=await owner.fetch(req('/session/refresh','POST',null,web.token));
+ assert.equal(r.status,200);
+ const renewed=await r.json();assert.equal(renewed.token,web.token);assert.equal(renewed.scope,'web');assert.ok(renewed.expiresAt>=web.expiresAt);
+ const key=[...storage.data.keys()].find(k=>k.startsWith('session:'));
+ const live=await storage.get(key);
+ await storage.put(key,{...live,expires:Date.now()+60000,createdAt:Date.now()-179*86400000});
+ const capped=await (await owner.fetch(req('/session/refresh','POST',null,web.token))).json();
+ assert.ok(capped.expiresAt-Date.now()<=86400000);
+ await owner.fetch(req('/logout','POST',null,web.token));
+ assert.equal((await owner.fetch(req('/session/refresh','POST',null,web.token))).status,401);
+});
