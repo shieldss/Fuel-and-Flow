@@ -110,3 +110,31 @@ test('sign-in endpoint distinguishes challenge rejection, verified account rejec
   r=await call(c.challenge,valid);assert.equal(r.status,409);assert.equal((await r.json()).code,'session_not_created');
  }finally{globalThis.fetch=originalFetch;}
 });
+
+test('health consent, separate scopes, revision deduplication, deletion and generation fencing',async()=>{
+ const storage=new Storage(),owner=new AccountOwner({storage},{...env,ENABLE_HEALTH_SYNC:'true'});
+ const web=await owner.login(id,{client:'web',nonce:token,expires:Date.now()+300000}),android=await owner.login(id,{client:'android',nonce:other,expires:Date.now()+300000});
+ const call=(path,method,body,s=web)=>owner.fetch(req('/health/'+path,method,body,s.token));
+ const date=new Date().toISOString().slice(0,10),deviceId='aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa';
+ const record={schemaVersion:1,timeZone:'America/New_York',days:[{date,steps:4321,sleepMinutes:400}]};
+ const upload={rev:0,generation:1,deviceId,record};
+ assert.equal((await (await call('consent','GET')).json()).enabled,false);
+ assert.equal((await call('snapshot','PUT',upload,android)).status,403);
+ assert.equal((await call('consent','PUT',{enabled:true},android)).status,403);
+ assert.equal((await (await call('consent','PUT',{enabled:true})).json()).generation,1);
+ assert.equal((await call('snapshot','PUT',upload)).status,403);
+ assert.equal((await call('snapshot','PUT',upload,android)).status,200);
+ assert.equal((await call('snapshot','PUT',upload,android)).status,409);
+ assert.equal((await call('snapshot','PUT',{...upload,rev:1,deviceId:'bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb'},android)).status,409);
+ assert.equal((await call('snapshot','PUT',{...upload,rev:1,record:{...record,days:[{date,steps:5000}]}},android)).status,200);
+ const result=await (await call('snapshot','GET')).json();
+ assert.equal(result.record.days.length,1);assert.equal(result.record.days[0].steps,5000);assert.equal(result.record.days[0].sleepMinutes,null);
+ assert.ok(result.updatedAt);assert.equal((await call('snapshot','GET',null,android)).status,403);
+ assert.ok(!JSON.stringify([...storage.data]).includes('"weightKg"'));
+ assert.equal((await call('consent','PUT',{enabled:false})).status,200);
+ assert.deepEqual([...storage.data.keys()].filter(k=>k.startsWith('health:')),['health:consent']);
+ assert.equal((await call('snapshot','GET')).status,403);
+ assert.equal((await (await call('consent','PUT',{enabled:true})).json()).generation,3);
+ assert.equal((await call('snapshot','PUT',upload,android)).status,409);
+ assert.deepEqual(await (await owner.fetch(req('/diary','GET',null,web.token))).json(),{rev:0,record:null});
+});

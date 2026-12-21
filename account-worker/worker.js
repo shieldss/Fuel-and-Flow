@@ -50,7 +50,7 @@ export function validateHealth(input){
  if(input?.schemaVersion!==1||typeof input.timeZone!=='string'||input.timeZone.length>80||!Array.isArray(input.days)||input.days.length>90)throw Error('Invalid snapshot');
  new Intl.DateTimeFormat('en-US',{timeZone:input.timeZone});
  const dates=new Set(),num=(v,min,max)=>{if(v===null||v===undefined)return null;if(typeof v!=='number'||!Number.isFinite(v)||v<min||v>max)throw Error('Invalid metric');return v;};
- const day=(d)=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(d?.date||'')||!Number.isFinite(Date.parse(d.date+'T00:00:00Z'))||new Date(d.date+'T00:00:00Z').toISOString().slice(0,10)!==d.date||dates.has(d.date))throw Error('Invalid date');dates.add(d.date);const steps=num(d.steps,0,1000000);if(steps!==null&&!Number.isInteger(steps))throw Error('Invalid steps');return {date:d.date,steps,sleepMinutes:num(d.sleepMinutes,0,1440),weightKg:num(d.weightKg,1,500),exerciseMinutes:num(d.exerciseMinutes,0,1440)};};
+ const day=(d)=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(d?.date||'')||!Number.isFinite(Date.parse(d.date+'T00:00:00Z'))||new Date(d.date+'T00:00:00Z').toISOString().slice(0,10)!==d.date||dates.has(d.date))throw Error('Invalid date');dates.add(d.date);const steps=num(d.steps,0,1000000);if(steps!==null&&!Number.isInteger(steps))throw Error('Invalid steps');return {date:d.date,steps,sleepMinutes:num(d.sleepMinutes,0,1500),weightKg:num(d.weightKg,1,500),exerciseMinutes:num(d.exerciseMinutes,0,1500)};};
  return {schemaVersion:1,timeZone:input.timeZone,days:input.days.map(day)};
 }
 export class AccountOwner{
@@ -80,20 +80,73 @@ export class AccountOwner{
    const ok=await this.storage.transaction(async tx=>{if(!(await tx.get(sessionKey)))return false;await tx.delete(sessionKey);await tx.put('session:'+hash,{scope:'health',expires});return true;});
    return ok?reply({accountId:id,token:id+'.'+secret,scope:'health',expiresAt:expires}):reply({error:'Sign in again'},401);
   }
-  const kind=path==='/diary'?'diary':path==='/health/snapshot'?'health':null;
+  if(path==='/health/consent'||path==='/health/snapshot')return this.health(req,id,sessionKey,session.scope,path);
+  const kind=path==='/diary'?'diary':null;
   if(!kind)return reply({error:'Not found'},404);
-  if(kind==='health'&&this.env.ENABLE_HEALTH_SYNC!=='true')return reply({error:'Health sync not enabled'},403);
-  if(session.scope==='health'&&(kind!=='health'||!['GET','PUT'].includes(req.method)))return reply({error:'Not authorized'},403);
+  if(session.scope==='health')return reply({error:'Not authorized'},403);
   if(req.method==='GET'){
    return this.storage.transaction(async tx=>{const meta=await tx.get(kind+':meta');const record=meta?await open(this.env,id,kind,meta.rev,await readBox(tx,kind,meta)):null;return reply({rev:meta?.rev||0,record});});
   }
   if(req.method!=='PUT')return reply({error:'Method not allowed'},405);
-  let p,record;try{p=await bounded(req);if(!Number.isSafeInteger(p.rev)||p.rev<0)throw Error('Invalid revision');record=kind==='diary'?cleanDiary(p.record):validateHealth(p.record);}catch{return reply({error:'Invalid or oversized record'},400);}
+  let p,record;try{p=await bounded(req);if(!Number.isSafeInteger(p.rev)||p.rev<0)throw Error('Invalid revision');record=cleanDiary(p.record);}catch{return reply({error:'Invalid or oversized record'},400);}
   let box;try{box=await seal(this.env,id,kind,p.rev+1,record);}catch{return reply({error:'Invalid or oversized record'},400);}
   return this.storage.transaction(async tx=>{
    const live=await tx.get(sessionKey);if(!live||live.expires<=Date.now())return reply({error:'Sign in again'},401);
    const meta=await tx.get(kind+':meta'),rev=meta?.rev||0;if(rev!==p.rev)return reply({error:'Record changed',rev},409);
    await saveBox(tx,kind,meta,box,rev+1);return reply({rev:rev+1});
+  });
+ }
+ async health(req,id,sessionKey,scope,path){
+  const consentRoute=path==='/health/consent',config=this.env.ENABLE_HEALTH_SYNC==='true';
+  let p,record;
+  if(req.method==='PUT'){
+   try{p=await bounded(req,100000);if(consentRoute){if(typeof p.enabled!=='boolean')throw Error();}
+    else{if(!Number.isSafeInteger(p.rev)||p.rev<0||!Number.isSafeInteger(p.generation)||!/^([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/.test(p.deviceId||''))throw Error();record=validateHealth(p.record);
+      if(!record.days.length)throw Error();
+      const today=new Date().toISOString().slice(0,10),min=new Date(Date.now()-92*86400000).toISOString().slice(0,10),max=new Date(Date.now()+86400000).toISOString().slice(0,10);
+      if(record.days.some(d=>d.date<min||d.date>max))throw Error();
+    }}catch{return reply({error:'Invalid health request'},400);}
+  }
+  return this.storage.transaction(async tx=>{
+   const live=await tx.get(sessionKey);if(!live||live.expires<=Date.now())return reply({error:'Sign in again'},401);
+   const c=await tx.get('health:consent')||{enabled:false,generation:0,deviceId:null};
+   const meta=await tx.get('health:meta'),rev=meta?.rev||0;
+   const info=()=>({available:config,enabled:config&&c.enabled,generation:c.generation,deviceId:c.deviceId,rev,updatedAt:meta?.updatedAt||null});
+   if(consentRoute){
+    if(req.method==='GET')return reply(info());
+    if(req.method!=='PUT')return reply({error:'Method not allowed'},405);
+    if(scope!=='web')return reply({error:'Only the PWA can change sharing consent'},403);
+    if(p.enabled){
+     if(!config)return reply({error:'Health sync not available'},403);
+     if(c.enabled)return reply(info());
+     const next={enabled:true,generation:c.generation+1,deviceId:null};await tx.put('health:consent',next);
+     return reply({available:true,...next,rev:0,updatedAt:null});
+    }
+    for(const key of (await tx.list({prefix:'health:'})).keys())await tx.delete(key);
+    const next={enabled:false,generation:c.generation+1,deviceId:null};await tx.put('health:consent',next);
+    return reply({available:config,...next,rev:0,updatedAt:null});
+   }
+   if(!config||!c.enabled)return reply({error:'Health sharing not enabled'},403);
+   if(req.method==='GET'){
+    if(scope!=='web')return reply({error:'Not authorized'},403);
+    const result=meta?await open(this.env,id,'health',rev,await readBox(tx,'health',meta)):null;
+    return reply({rev,record:result,updatedAt:meta?.updatedAt||null});
+   }
+   if(req.method!=='PUT')return reply({error:'Method not allowed'},405);
+   if(scope!=='health')return reply({error:'Only the companion can upload health data'},403);
+   if(c.generation!==p.generation||c.deviceId&&c.deviceId!==p.deviceId||rev!==p.rev)return reply({error:'Health pairing or revision changed',rev},409);
+   const prior=meta?await open(this.env,id,'health',rev,await readBox(tx,'health',meta)):null;
+   if(prior&&prior.timeZone!==record.timeZone)return reply({error:'Time zone changed; reset pairing'},409);
+   const days=new Map((prior?.days||[]).map(d=>[d.date,d]));
+   for(const d of record.days)days.set(d.date,d);
+   const cutoff=new Date(Date.now()-90*86400000).toISOString().slice(0,10);
+   const merged=validateHealth({...record,days:[...days.values()].filter(d=>d.date>=cutoff).sort((a,b)=>a.date.localeCompare(b.date)).slice(-90)});
+   const box=await seal(this.env,id,'health',rev+1,merged);
+   await saveBox(tx,'health',meta,box,rev+1);
+   const updatedAt=new Date().toISOString();
+   await tx.put('health:meta',{...await tx.get('health:meta'),updatedAt});
+   await tx.put('health:consent',{...c,deviceId:p.deviceId});
+   return reply({rev:rev+1,updatedAt});
   });
  }
 }
@@ -118,7 +171,7 @@ export default {async fetch(req,env){
     return wrap(session?reply({...session,email:user.email,name:user.name}):reply({error:'Sign-in expired or device limit reached',code:'session_not_created'},409));
    }catch{return wrap(loginFailure(null,'account_storage_unavailable',503));}
   }
-  if(!['/v1/account','/v1/diary','/v1/health/snapshot','/v1/auth/logout','/v1/auth/refresh'].includes(path))return wrap(reply({error:'Not found'},404));
+  if(!['/v1/account','/v1/diary','/v1/health/snapshot','/v1/health/consent','/v1/auth/logout','/v1/auth/refresh'].includes(path))return wrap(reply({error:'Not found'},404));
   const auth=req.headers.get('authorization'),parts=tokenParts(auth?.replace(/^Bearer /,''));if(!parts)return wrap(reply({error:'Not authorized'},401));
   const [id]=parts,store=env.ACCOUNTS.get(env.ACCOUNTS.idFromName(id));
   const route=path==='/v1/auth/logout'?'/logout':path==='/v1/auth/refresh'?'/session/refresh':path.slice(3);
