@@ -446,7 +446,7 @@ function overviewMealGapHTML(day){
 function isMaterialHealth(){return String(state.profile.theme).startsWith('material-health');}
 function materialSchedule(date){
  const logged=new Set((state.days[date]?.meals||[]).map(x=>x.planMealId));
- const meals=(state.plans[date]?.meals||[]).filter(m=>!m.skipped).map(m=>({time:m.time,title:m.name,kind:'meal',done:logged.has(m.id),detail:'Planned meal'}));
+ const meals=(state.plans[date]?.meals||[]).map((m,index)=>({time:m.time,title:m.name,kind:'meal',done:logged.has(m.id),detail:'Planned meal',id:m.id,index,skipped:m.skipped})).filter(m=>!m.skipped);
  const workouts=fuelEvents(state,date).filter(e=>e.kind==='workout'&&e.workout.type!=='Rest').map(e=>({time:e.time,title:e.name,kind:'exercise',done:e.workout.actual===true,detail:e.workout.duration==null?'Workout':fmt(e.workout.duration)+' min'}));
  const guide=hydrationGuide(state,date),water=(guide?.points||[]).map(p=>({time:p.time,title:'Hydration checkpoint',kind:'hydration',done:p.status==='met',detail:fmt(p.target)+' oz total'}));
  return [...meals,...workouts,...water].filter(e=>/^([01]\d|2[0-3]):[0-5]\d$/.test(e.time||'')).sort((a,b)=>a.time.localeCompare(b.time));
@@ -465,9 +465,22 @@ function materialHydrationHTML(day,goal){
  const total=fluidTotal(day)??0,fill=goal>0?Math.min(100,Math.max(0,total/goal*100)):0;
  return `<section class="card quick-water mh-hydration"><div class="mh-hydration-hero"><span class="mh-icon">${icon('drop')}</span><div><h2>Hydration</h2><p class="quick-water-progress"><strong class="quick-water-total">${fmt(total)}</strong>${goal?`<span class="quick-water-divider">/</span><span class="quick-water-target">${fmt(goal)}</span>`:''} <span class="quick-water-unit">oz</span></p></div></div><div class="mh-track" role="img" aria-label="${goal?esc(fmt(fill)+'% of hydration goal'):'No hydration goal set'}"><i style="width:${fill}%"></i></div><div id="overview-hydration-pacing" aria-live="polite">${hydrationOverviewHTML(hydrationGuide(state,selected))}</div><div class="mh-water-buttons">${quickWaterButtons()}</div><div class="mh-water-actions"><button class="text-button" data-action="section" data-group="today" data-panel="hydration">Other drink</button><button class="text-button" data-action="hydration-schedule">Schedule</button><button class="text-button" data-action="quick-water-settings">Water sizes</button></div></section>`;
 }
+function materialTimelineCurrent(events,date){
+ const clock=currentMealTime();
+ return date===dateKey()?events.reduce((last,e,i)=>e.time<=clock?i:last,-1):-1;
+}
 function materialTimelineHTML(date){
- const events=materialSchedule(date);
- return `<section class="card mh-timeline"><div class="card-head"><h2>${overviewTitle('calendar','Today’s timeline')}</h2><button class="text-button" data-action="section" data-group="today" data-panel="training">Full timeline →</button></div>${events.length?`<ol class="mh-timeline-items">${events.map(e=>`<li class="mh-event mh-event-${e.kind}"><span class="mh-event-icon">${icon(e.kind==='hydration'?'drop':e.kind==='exercise'?'dumbbell':'food')}</span><div><strong>${esc(time(e.time))}</strong><span>${esc(e.title)}</span><small class="muted">${esc(e.detail)}${e.done?(e.kind==='hydration'?' · Met':' · Logged'):''}</small></div></li>`).join('')}</ol>`:'<p class="small muted">No timed plan or hydration checkpoints for this date.</p>'}</section>`;
+ const events=materialSchedule(date),current=materialTimelineCurrent(events,date);
+ return `<section class="card mh-timeline"><div class="card-head"><h2>${overviewTitle('calendar','Today’s timeline')}</h2><button class="text-button" data-action="section" data-group="today" data-panel="training">Full timeline →</button></div>${events.length?`<ol class="mh-timeline-items">${events.map((e,i)=>{
+ const body=`<span class="mh-event-icon">${icon(e.kind==='hydration'?'drop':e.kind==='exercise'?'dumbbell':'food')}</span><div><strong>${esc(time(e.time))}</strong><span>${esc(e.title)}</span><small class="muted">${esc(e.detail)}${e.done?(e.kind==='hydration'?' · Met':' · Logged'):''}</small></div>`;
+ const attrs=`data-date="${date}" data-index="${e.index}" data-id="${esc(e.id||'')}"`;
+ const actions=e.kind==='meal'?[['edit','edit','Edit','edit-planned-meal'],['delete','trash','Delete','delete-planned-meal'],['swap','arrow','Swap','swap-plan'],['log','check',e.done?'Logged':'Log eaten','quick-eat'],['portion','food','Portion','quick-portion']].map(([kind,icon,label,action])=>({kind,icon,label,attrs:`data-action="${action}" ${attrs}`})):e.kind==='hydration'?state.quickPrefs.waterOz.map(oz=>({kind:'water',icon:'drop',label:`+${oz} oz`,attrs:`data-action="quick-water" data-oz="${oz}"`})):[];
+ return `<li class="mh-timeline-entry${i===current?' mh-timeline-current':''}" data-timeline-time="${e.time}" ${i===current?'aria-current="time"':''}>${actions.length?swipeSurface(body,actions,e.title,'mh-timeline-swipe','mh-event mh-event-'+e.kind):`<div class="mh-event mh-event-${e.kind}">${body}</div>`}</li>`;
+ }).join('')}</ol>`:'<p class="small muted">No timed plan or hydration checkpoints for this date.</p>'}</section>`;
+}
+function refreshMaterialTimelineCurrent(){
+ const rows=[...document.querySelectorAll('.mh-timeline-entry')],current=materialTimelineCurrent(rows.map(row=>({time:row.dataset.timelineTime})),selected);
+ rows.forEach((row,i)=>{row.classList.toggle('mh-timeline-current',i===current);if(i===current)row.setAttribute('aria-current','time');else row.removeAttribute('aria-current');});
 }
 function materialDashboardHTML(day,t,g,sessions,goal){
  const prefs=dashboardPreferences(state.dashboardPrefs),cards={
@@ -1597,7 +1610,7 @@ function refreshMealGap(now=new Date()){
  $('#overview-meal-gap-announcement').textContent=gap?'Over 4 hours since your last logged meal.':'';
 }
 function refreshFuelViews(){
- if(view==='today'&&panels.today==='overview'){refreshMealGap();if(isMaterialHealth()){const next=$('[data-dashboard-card="next"]');if(next&&!next.contains(document.activeElement)&&!$('#modal').open)next.innerHTML=materialNextHTML(selected);}const el=$('#overview-hydration-pacing'),html=hydrationOverviewHTML(hydrationGuide(state,selected));if(el&&el.dataset.lastHydration!==html){el.innerHTML=html;el.dataset.lastHydration=html;}}
+ if(view==='today'&&panels.today==='overview'){refreshMealGap();if(isMaterialHealth()){refreshMaterialTimelineCurrent();const next=$('[data-dashboard-card="next"]');if(next&&!next.contains(document.activeElement)&&!$('#modal').open)next.innerHTML=materialNextHTML(selected);}const el=$('#overview-hydration-pacing'),html=hydrationOverviewHTML(hydrationGuide(state,selected));if(el&&el.dataset.lastHydration!==html){el.innerHTML=html;el.dataset.lastHydration=html;}}
  else refreshVisibleFuelTimeline();
 }
 window.setInterval?.(()=>{refreshFuelViews();if(!document.hidden){syncMealReminder();queueWeeklySync();}},60000);
