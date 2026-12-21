@@ -1,0 +1,146 @@
+/* Material Health — scoped to the new theme; existing themes are unchanged. */
+body[data-theme="material-health"]{
+ --bg:#f8f7f4;--surface:#fffdfa;--ink:#17263b;--muted:#58697d;--line:#e2e5e8;
+ --green:#245fbb;--lime:#dce9ff;--shadow:none;--theme-chrome:#f8f7f4;--theme-field:#f0f1f4;
+ --mh-food:#eaf4e9;--mh-food-ink:#287344;--mh-water:#e2f5f8;--mh-water-ink:#007786;
+ --mh-next:#eee8f9;--mh-next-ink:#6551a0;--mh-exercise:#e7effb;--mh-exercise-ink:#245e9f;
+ --mh-sleep:#f1eafa;--mh-sleep-ink:#7452b6;--mh-amber:#faf0dc;--mh-amber-ink:#8a5708;
+ --mh-protein:#8358bc;--mh-carb:#b57611;--mh-fat:#368b54;--mh-track:#17263b20;
+ font-family:Manrope,Inter,system-ui,sans-serif;
+}
+body[data-theme="material-health"].dark{
+ --bg:#151b22;--surface:#1e2630;--ink:#e7edf6;--muted:#b0bdcb;--line:#3a4551;
+ --green:#a9c7ff;--lime:#283e60;--theme-chrome:#151b22;--theme-field:#293441;
+ --mh-food:#20382b;--mh-food-ink:#a2dbab;--mh-water:#173b43;--mh-water-ink:#82d9e6;
+ --mh-next:#352d4b;--mh-next-ink:#c7b5fa;--mh-exercise:#23364d;--mh-exercise-ink:#a9c7ff;
+ --mh-sleep:#382b4c;--mh-sleep-ink:#ceb9fb;--mh-amber:#3d3020;--mh-amber-ink:#f4c87a;
+ --mh-protein:#c4a5ff;--mh-carb:#e9bb65;--mh-fat:#8cda9e;--mh-track:#ffffff28;
+}
+body[data-theme="material-health"] .shell{max-width:1800px;margin:auto}
+body[data-theme="material-health"] .sidebar{background:var(--theme-chrome);border-right:0}
+body[data-theme="material-health"] .brand{letter-spacing:-.6px}
+body[data-theme="material-health"] .nav button,body[data-theme="material-health"] .secondary-nav button{border-radius:100px}
+body[data-theme="material-health"] .nav button.active,body[data-theme="material-health"] .secondary-nav button.active{background:var(--lime);color:var(--ink);font-weight:750}
+body[data-theme="material-health"] main{background:var(--bg)}
+body[data-theme="material-health"] .app-header{border:0;padding-bottom:6px}
+body[data-theme="material-health"] h1{letter-spacing:-1.2px}
+body[data-theme="material-health"] .section-nav{background:var(--theme-field);border:0;border-radius:100px;padding:4px;gap:4px;margin-bottom:18px}
+body[data-theme="material-health"] .section-nav button{border:0;border-radius:100px;background:transparent;white-space:nowrap}
+body[data-theme="material-health"] .section-nav button.active{background:var(--lime);color:var(--ink);box-shadow:none}
+body[data-theme="material-health"] .card,body[data-theme="material-health"] .route-button,body[data-theme="material-health"] .mini-metric{border:0;border-radius:24px;box-shadow:none}
+body[data-theme="material-health"] .btn,body[data-theme="material-health"] .iconbtn,body[data-theme="material-health"] .filter-row button{border-radius:100px;box-shadow:none}
+body[data-theme="material-health"] .btn.secondary{background:var(--lime);color:var(--ink);border:0}
+body[data-theme="material-health"] .btn.soft{background:var(--lime);color:var(--ink)}
+body[data-theme="material-health"] .filter-row button.active{background:var(--lime);color:var(--ink);border-color:transparent}
+body[data-theme="material-health"] .meal,body[data-theme="material-health"] .quick-plan-row,body[data-theme="material-health"] .quick-plan .meal-front{border-radius:18px}
+body[data-theme="material-health"] #material-health-dashboard{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+body[data-theme="material-health"] .mh-dashboard-item{min-width:0}
+body[data-theme="material-health"] .mh-dashboard-item>.card,body[data-theme="material-health"] .mh-dashboard-item>.overview-macros{margin:0}
+body[data-theme="material-health"] .mh-item-next,body[data-theme="material-health"] .mh-item-timeline,body[data-theme="material-health"] .mh-item-totals{grid-column:1/-1}
+body[data-theme="material-health"] .mh-next{background:var(--mh-next);display:flex;align-items:center;justify-content:space-between;gap:14px;padding:17px 20px}
+body[data-theme="material-health"] .mh-next-content{display:flex;align-items:center;gap:12px;min-width:0}
+body[data-theme="material-health"] .mh-next h2{margin:3px 0;font-size:clamp(17px,2vw,23px);overflow-wrap:anywhere}
+body[data-theme="material-health"] .mh-next p{margin:0}
+body[data-theme="material-health"] .mh-next .btn.secondary{background:var(--surface);color:var(--mh-next-ink);white-space:nowrap}
+body[data-theme="material-health"] .mh-icon,body[data-theme="material-health"] .mh-event-icon{width:42px;height:42px;display:grid;place-items:center;border-radius:15px;flex:none;background:var(--lime);color:var(--green)}
+body[data-theme="material-health"] .mh-next .mh-icon{background:var(--surface);color:var(--mh-next-ink)}
+body[data-theme="material-health"] .mh-icon svg,body[data-theme="material-health"] .mh-event-icon svg{width:24px;height:24px}
+body[data-theme="material-health"] .mh-nutrition{background:var(--mh-food);color:var(--ink)}
+body[data-theme="material-health"] .mh-nutrition h2{margin:0;color:var(--ink)}
+body[data-theme="material-health"] .mh-nutrition .overview-section-icon{color:var(--mh-food-ink)}
+body[data-theme="material-health"] .mh-macro-list{margin:0;display:grid;gap:12px}
+body[data-theme="material-health"] .mh-macro{display:grid;grid-template-columns:94px minmax(0,1fr);gap:10px;align-items:center}
+body[data-theme="material-health"] .mh-macro dt{font-size:13px;font-weight:700}
+body[data-theme="material-health"] .mh-macro dd{margin:0;min-width:0}
+body[data-theme="material-health"] .mh-macro-value{text-align:right;white-space:nowrap;font-size:14px;font-variant-numeric:tabular-nums}
+body[data-theme="material-health"] .mh-macro-value strong{font-size:17px}
+body[data-theme="material-health"] .mh-calories{display:block}
+body[data-theme="material-health"] .mh-calories dt{display:none}
+body[data-theme="material-health"] .mh-calories .mh-macro-value{text-align:left;margin:3px 0 10px;font-size:17px}
+body[data-theme="material-health"] .mh-calories .mh-macro-value strong{font-size:34px;letter-spacing:-1px}
+body[data-theme="material-health"] .mh-track{height:9px;background:var(--mh-track);border-radius:100px;overflow:hidden;margin:5px 0;display:block}
+body[data-theme="material-health"] .mh-track i{display:block;height:100%;background:var(--mh-food-ink);border-radius:100px}
+body[data-theme="material-health"] .mh-protein .mh-track i{background:var(--mh-protein)}
+body[data-theme="material-health"] .mh-carbs .mh-track i{background:var(--mh-carb)}
+body[data-theme="material-health"] .mh-fat .mh-track i{background:var(--mh-fat)}
+body[data-theme="material-health"] .mh-hydration{background:var(--mh-water)}
+body[data-theme="material-health"] .mh-hydration .mh-track i{background:var(--mh-water-ink)}
+body[data-theme="material-health"] .mh-hydration .btn.soft{background:var(--surface);color:var(--mh-water-ink)}
+body[data-theme="material-health"] .mh-hydration .hydration-pacing{border:0;background:transparent;padding:6px 0;margin:6px 0}
+body[data-theme="material-health"] .mh-hydration .hydration-behind{background:var(--mh-amber);color:var(--mh-amber-ink);padding:10px 12px;border-radius:14px}
+body[data-theme="material-health"] .checkin-highlight-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+body[data-theme="material-health"] .checkin-highlight{background:var(--theme-field);border:0;border-radius:16px;padding:10px}
+body[data-theme="material-health"] .checkin-highlight[data-checkin-stat="sleep"]{background:var(--mh-sleep)}
+body[data-theme="material-health"] .checkin-highlight[data-checkin-stat="weight"],body[data-theme="material-health"] .checkin-highlight[data-checkin-stat="steps"]{background:var(--mh-food)}
+body[data-theme="material-health"] .checkin-highlight dt{font-size:12px}
+body[data-theme="material-health"] .checkin-highlight dd{font-size:18px}
+body[data-theme="material-health"] .quick-exercise,body[data-theme="material-health"] .mh-item-exercise>.card{background:var(--mh-exercise)}
+body[data-theme="material-health"] .mh-timeline-items{list-style:none;padding:0;margin:15px 0 0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(132px,1fr);gap:10px;overflow-x:auto}
+body[data-theme="material-health"] .mh-event{display:flex;flex-direction:column;gap:8px;min-width:0;border-radius:16px;background:var(--theme-field);padding:12px}
+body[data-theme="material-health"] .mh-event strong,body[data-theme="material-health"] .mh-event span,body[data-theme="material-health"] .mh-event small{display:block;overflow-wrap:anywhere}
+body[data-theme="material-health"] .mh-event-meal .mh-event-icon{background:var(--mh-food);color:var(--mh-food-ink)}
+body[data-theme="material-health"] .mh-event-hydration .mh-event-icon{background:var(--mh-water);color:var(--mh-water-ink)}
+body[data-theme="material-health"] .mh-event-exercise .mh-event-icon{background:var(--mh-next);color:var(--mh-next-ink)}
+body[data-theme="material-health"] .mh-event-icon{display:grid!important}
+body[data-theme="material-health"] #material-health-dashboard[data-density="compact"]{gap:8px}
+body[data-theme="material-health"] #material-health-dashboard[data-density="compact"] .card{padding:12px;border-radius:17px}
+body[data-theme="material-health"] #material-health-dashboard[data-density="compact"] .mh-macro-list{gap:6px}
+body[data-theme="material-health"] #material-health-dashboard[data-density="compact"] .mh-macro-value strong{font-size:15px}
+body[data-theme="material-health"] #material-health-dashboard[data-density="compact"] .mh-calories .mh-macro-value strong{font-size:27px}
+body[data-theme="material-health"] .mh-custom-list{display:grid;gap:4px;margin:14px 0 22px}
+body[data-theme="material-health"] .mh-custom-row{display:flex;gap:8px;align-items:center;background:var(--theme-field);border-radius:15px;padding:8px;min-width:0}
+body[data-theme="material-health"] .mh-custom-row.mh-dragging{outline:2px solid var(--green)}
+body[data-theme="material-health"] .mh-custom-label{flex:1;font-weight:650;min-width:0;overflow-wrap:anywhere}
+body[data-theme="material-health"] .mh-custom-row .mh-icon{width:32px;height:32px;border-radius:10px}
+body[data-theme="material-health"] .mh-custom-row .mh-icon svg{width:19px;height:19px}
+body[data-theme="material-health"] .mh-drag{touch-action:none;background:none;border:0;color:var(--muted);font-size:20px;cursor:grab;padding:5px}
+body[data-theme="material-health"] .mh-reorder{display:flex;gap:2px}
+body[data-theme="material-health"] .mh-reorder .iconbtn{padding:4px;width:30px;height:30px;min-width:0;border:0}
+body[data-theme="material-health"] .mh-reorder .iconbtn:disabled{opacity:.35}
+body[data-theme="material-health"] .mh-switch{display:inline-flex;position:relative;flex:none}
+body[data-theme="material-health"] .mh-switch input{position:absolute;opacity:0;width:44px;height:26px;margin:0}
+body[data-theme="material-health"] .mh-switch span{display:block;width:44px;height:26px;border-radius:30px;background:var(--muted);cursor:pointer}
+body[data-theme="material-health"] .mh-switch span:after{content:"";display:block;width:20px;height:20px;margin:3px;background:var(--surface);border-radius:50%;transition:transform .15s}
+body[data-theme="material-health"] .mh-switch input:checked+span{background:var(--green)}
+body[data-theme="material-health"] .mh-switch input:checked+span:after{transform:translateX(18px)}
+body[data-theme="material-health"] .mh-switch input:focus-visible+span{outline:3px solid var(--ink);outline-offset:3px}
+body[data-theme="material-health"] #material-health-trend-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0 20px}
+body[data-theme="material-health"] .mh-trend{display:flex;align-items:center;gap:15px;margin:0;min-width:0;background:var(--mh-food);color:var(--mh-food-ink)}
+body[data-theme="material-health"] .mh-trend-hydration{background:var(--mh-water);color:var(--mh-water-ink)}
+body[data-theme="material-health"] .mh-trend-sleep{background:var(--mh-sleep);color:var(--mh-sleep-ink)}
+body[data-theme="material-health"] .mh-trend-training{background:var(--mh-amber);color:var(--mh-amber-ink)}
+body[data-theme="material-health"] .mh-trend-meta{min-width:110px;flex:1}
+body[data-theme="material-health"] .mh-trend h2{font-size:16px;margin:0 0 5px;color:var(--ink)}
+body[data-theme="material-health"] .mh-trend-number{color:var(--ink);font-size:12px}
+body[data-theme="material-health"] .mh-trend-number strong{font-size:26px;letter-spacing:-.6px}
+body[data-theme="material-health"] .mh-trend .small{margin:4px 0}
+body[data-theme="material-health"] .mh-chart{flex:1.3;min-width:0}
+body[data-theme="material-health"] .mh-chart svg{width:100%;display:block;overflow:visible}
+body[data-theme="material-health"] .mh-chart svg line{stroke:currentColor;stroke-width:2;stroke-linecap:round}
+body[data-theme="material-health"] .mh-chart svg rect,body[data-theme="material-health"] .mh-chart svg circle{fill:currentColor}
+body[data-theme="material-health"] .mh-chart-axis{stroke:var(--line);stroke-width:1}
+body[data-theme="material-health"] .mh-chart-dates{display:flex;justify-content:space-between;font-size:11px;color:var(--muted)}
+@media(max-width:960px){body[data-theme="material-health"] #material-health-trend-cards{grid-template-columns:1fr}}
+@media(max-width:700px){
+ body[data-theme="material-health"] .sidebar{border:0;background:var(--theme-chrome)}
+ body[data-theme="material-health"] .nav{background:var(--theme-chrome);border-top:1px solid var(--line)}
+ body[data-theme="material-health"] .nav button{border-radius:19px}
+ body[data-theme="material-health"] main{padding:14px 14px 95px}
+ body[data-theme="material-health"] .app-header{padding-bottom:8px}
+ body[data-theme="material-health"] #material-health-dashboard{grid-template-columns:1fr;gap:12px}
+ body[data-theme="material-health"] .card{padding:16px;border-radius:22px}
+ body[data-theme="material-health"] .mh-next{padding:13px}
+ body[data-theme="material-health"] .mh-next .btn{font-size:11px;padding:9px;white-space:normal}
+ body[data-theme="material-health"] .mh-timeline-items{grid-auto-flow:row;grid-auto-columns:auto;overflow:visible}
+ body[data-theme="material-health"] .mh-event{flex-direction:row;align-items:center}
+ body[data-theme="material-health"] .mh-custom-row .mh-icon{display:none}
+ body[data-theme="material-health"] .mh-custom-row{gap:5px}
+ body[data-theme="material-health"] .mh-custom-label{font-size:13px}
+ body[data-theme="material-health"] .mh-trend{gap:10px}
+ body[data-theme="material-health"] .mh-trend-meta{min-width:100px}
+}
+body[data-theme="material-health"] .mh-recovery{background:var(--mh-sleep)}
+body[data-theme="material-health"] .mh-recovery-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0}
+body[data-theme="material-health"] .mh-recovery-grid div{background:var(--surface);padding:12px;border-radius:14px}
+body[data-theme="material-health"] .mh-recovery-grid dt{font-size:12px;color:var(--muted)}
+body[data-theme="material-health"] .mh-recovery-grid dd{font-size:18px;font-weight:750;margin:5px 0 0;overflow-wrap:anywhere}

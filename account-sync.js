@@ -1,5 +1,5 @@
-import {ACCOUNT_API_ORIGIN,GOOGLE_CLIENT_ID} from './account-config.js?v=2.24.47';
-import {validateBackup} from './core.js?v=2.24.34';
+import {ACCOUNT_API_ORIGIN,GOOGLE_CLIENT_ID} from './account-config.js?v=2.24.48';
+import {validateBackup} from './core.js?v=2.24.48';
 const SESSION='fuel-and-flow-account-session-v1', BINDING='fuel-and-flow-account-binding-v1';
 const accountId=/^[a-f0-9]{64}$/;
 export const accountConfigured=()=>/^https:\/\/[^/?#]+$/.test(ACCOUNT_API_ORIGIN)&&/^[\w.-]+\.apps\.googleusercontent\.com$/.test(GOOGLE_CLIENT_ID);
