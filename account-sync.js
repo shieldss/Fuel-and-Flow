@@ -1,4 +1,4 @@
-import {ACCOUNT_API_ORIGIN,GOOGLE_CLIENT_ID} from './account-config.js?v=2.24.43';
+import {ACCOUNT_API_ORIGIN,GOOGLE_CLIENT_ID} from './account-config.js?v=2.24.44';
 import {validateBackup} from './core.js?v=2.24.34';
 const SESSION='fuel-and-flow-account-session-v1', BINDING='fuel-and-flow-account-binding-v1';
 const accountId=/^[a-f0-9]{64}$/;
@@ -61,3 +61,6 @@ export async function renderGoogleButton(element,onCredential){
  gis.initialize({client_id:GOOGLE_CLIENT_ID,nonce:c.nonce,auto_select:false,callback:r=>{if(element.isConnected)onCredential(c.challenge,r.credential);}});
  gis.renderButton(element,{theme:'outline',size:'large',text:'continue_with',shape:'rectangular'});
 }
+export const getHealthConsent=(session,send=fetch)=>request('/v1/health/consent','GET',{session,send});
+export const setHealthConsent=(session,enabled,send=fetch)=>request('/v1/health/consent','PUT',{session,body:{enabled},send});
+export const getHealthSnapshot=(session,send=fetch)=>request('/v1/health/snapshot','GET',{session,send});
