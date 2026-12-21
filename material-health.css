@@ -2,6 +2,7 @@
 body[data-theme="material-health"]{
  --bg:#f8f7f4;--surface:#fffdfa;--ink:#17263b;--muted:#58697d;--line:#e2e5e8;
  --green:#245fbb;--lime:#dce9ff;--shadow:none;--theme-chrome:#f8f7f4;--theme-field:#f0f1f4;
+ --theme-card-radius:24px;--theme-control-radius:999px;--theme-field-radius:14px;
  --mh-food:#eaf4e9;--mh-food-ink:#287344;--mh-water:#e2f5f8;--mh-water-ink:#007786;
  --mh-next:#eee8f9;--mh-next-ink:#6551a0;--mh-exercise:#e7effb;--mh-exercise-ink:#245e9f;
  --mh-sleep:#f1eafa;--mh-sleep-ink:#7452b6;--mh-amber:#faf0dc;--mh-amber-ink:#8a5708;
@@ -167,7 +168,7 @@ body[data-theme="material-health"] .mh-date-picker input::-webkit-calendar-picke
 body[data-theme="material-health"] .mh-date-picker:focus-within{outline:2px solid var(--green);outline-offset:2px}
 body[data-theme="material-health"] .mh-customize-button{white-space:nowrap;min-height:40px;font-size:13px}
 body[data-theme="material-health"] .mh-segmented{position:relative;top:auto;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);border-radius:100px;background:var(--theme-field);margin:8px 0 18px;padding:3px;gap:0;overflow:visible}
-body[data-theme="material-health"] .mh-segmented button{min-width:0;min-height:40px;padding:8px 10px;text-align:center}
+body[data-theme="material-health"] .mh-segmented button{border-radius:var(--theme-control-radius);min-width:0;min-height:40px;padding:8px 10px;text-align:center}
 body[data-theme="material-health"] .mh-segmented button.active{background:var(--lime);color:var(--ink);font-weight:800}
 body[data-theme="material-health"] .mh-log-subnav{margin:0 0 16px}
 body[data-theme="material-health"] .mh-nutrition-hero,body[data-theme="material-health"] .mh-hydration-hero{display:flex;gap:12px;align-items:center}
@@ -194,7 +195,7 @@ body[data-theme="material-health"] .mh-macro .mh-macro-value strong{font-size:14
 body[data-theme="material-health"] .mh-nutrition-caption{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:12px;color:var(--muted);font-size:11px}
 body[data-theme="material-health"] .mh-nutrition-caption .pill{font-size:10px}
 body[data-theme="material-health"] .mh-water-buttons{display:flex;gap:7px;margin:10px 0 3px}
-body[data-theme="material-health"] .mh-water-buttons .btn{flex:1;min-width:0;padding:9px 5px;min-height:40px;background:color-mix(in srgb,var(--mh-water-ink) 10%,var(--mh-water));color:var(--ink)}
+body[data-theme="material-health"] .mh-water-buttons .btn{border-radius:var(--theme-control-radius);flex:1;min-width:0;padding:9px 5px;min-height:40px;background:color-mix(in srgb,var(--mh-water-ink) 10%,var(--mh-water));color:var(--ink)}
 body[data-theme="material-health"] .mh-water-actions{display:flex;justify-content:space-between;gap:7px;margin-top:7px}
 body[data-theme="material-health"] .mh-water-actions .text-button{font-size:11px;min-height:32px}
 body[data-theme="material-health"] .mh-hydration .hydration-pacing{margin:0;font-size:12px}
@@ -355,3 +356,6 @@ body[data-theme="material-health"] .mh-app-header .plan-week-control .iconbtn{bo
  body[data-theme="material-health"] .mh-app-header .plan-week-control strong{font-size:13px}
  body[data-theme="material-health"] .mh-app-header .plan-week-control .iconbtn{width:32px;height:32px;min-height:32px}
 }
+
+/* Give otherwise unstyled controls rounded corners while preserving component shapes. */
+body[data-theme="material-health"] :where(button:not(.swipe-action),[role="button"],.text-button){border-radius:var(--theme-control-radius)}

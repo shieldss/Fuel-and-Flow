@@ -664,7 +664,7 @@ test('Material Health redesign groups logging, uses meal cards, and provides the
  const dashboard=element('#app').innerHTML;
  assert.match(dashboard,/mh-date-picker/);assert.match(dashboard,/mh-segmented/);assert.match(dashboard,/data-panel="log"/);
  assert.match(dashboard,/mh-checkin-primary/);assert.match(dashboard,/mh-nutrition-hero/);
- assert.match(dashboard,/icons\/logo.svg\?v=2.24.50/);
+ assert.match(dashboard,/icons\/logo.svg\?v=2.24.51/);
  await click({action:'section',group:'today',panel:'log'});
  assert.match(element('#app').innerHTML,/Log your day/);
  assert.match(element('#app').innerHTML,/mh-log-grid/);
