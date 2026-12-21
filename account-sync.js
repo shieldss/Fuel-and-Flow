@@ -1,4 +1,4 @@
-import {ACCOUNT_API_ORIGIN,GOOGLE_CLIENT_ID} from './account-config.js?v=2.24.44';
+import {ACCOUNT_API_ORIGIN,GOOGLE_CLIENT_ID} from './account-config.js?v=2.24.45';
 import {validateBackup} from './core.js?v=2.24.34';
 const SESSION='fuel-and-flow-account-session-v1', BINDING='fuel-and-flow-account-binding-v1';
 const accountId=/^[a-f0-9]{64}$/;
