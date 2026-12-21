@@ -551,3 +551,15 @@ body[data-theme="material-health"] .usual-category[data-meal-type="dinner"]{back
 body[data-theme="material-health"] .usual-category[data-meal-type="snack"]{background:var(--mh-next);color:var(--mh-next-ink)}
 body[data-theme="material-health"] .usual-category[data-meal-type="uncategorized"]{background:var(--theme-field);color:var(--muted)}
 body[data-theme="material-health"] .mh-food-library .actions .btn{min-height:40px;border-radius:999px}
+
+body[data-theme="material-health"] .mh-plan-header-controls{display:flex;align-items:center;gap:10px;min-width:0}
+body[data-theme="material-health"] .mh-today-button{flex:none;white-space:nowrap}
+@media(max-width:700px){
+ body[data-theme="material-health"] .mh-plan-header-controls{display:grid;grid-template-columns:minmax(0,1fr);width:100%;gap:8px;margin-bottom:12px}
+ body[data-theme="material-health"] .mh-plan-header-controls .plan-week-control{width:100%;max-width:none;box-sizing:border-box;display:grid;grid-template-columns:32px minmax(0,1fr) 32px;justify-items:center;align-items:center;margin:0}
+ body[data-theme="material-health"] .mh-plan-header-controls .plan-week-control>div{text-align:center;min-width:0}
+ body[data-theme="material-health"] .mh-plan-header-controls .mh-today-button{justify-self:end}
+ body[data-theme="material-health"] .mh-date-row:has(.mh-customize-button){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}
+ body[data-theme="material-health"] .mh-date-row:has(.mh-customize-button) .mh-date-control{grid-column:1/-1;width:100%}
+ body[data-theme="material-health"] .mh-date-row:has(.mh-customize-button) .mh-today-button{justify-self:start}
+}
