@@ -1,4 +1,4 @@
-import {readAccountSession,getHealthConsent,setHealthConsent,getHealthSnapshot} from './account-sync.js?v=2.24.47';
+import {readAccountSession,getHealthConsent,setHealthConsent,getHealthSnapshot} from './account-sync.js?v=2.24.48';
 // Imported values stay in memory; a manual diary entry always takes priority.
 let snapshot=null;
 export function healthDay(date){
@@ -21,7 +21,7 @@ export function healthExercise(day){
 // Original linked-loop icon; identifies the read-only Health Connect source.
 export const healthSourceIcon=()=>'<span class="health-source-icon" role="img" aria-label="From Health Connect" title="From Health Connect"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.1"><path stroke="#0879d1" d="M12 6.8 9.7 4.5a4 4 0 0 0-5.7 5.7l4.1 4.1a4 4 0 0 0 5.7 0l2-2"/><path stroke="#07866d" d="m12 17.2 2.3 2.3a4 4 0 0 0 5.7-5.7l-4.1-4.1a4 4 0 0 0-5.7 0l-2 2"/></svg></span>';
 export async function bindHealthConnect(date,onSnapshot=()=>{}){
- const control=document.querySelector('#health-connect-control'),overview=document.querySelector('#health-connect-exercise');
+ const control=document.querySelector('#health-connect-control'),overview=document.querySelector('#health-connect-exercise')||document.querySelector('#material-health-trend-cards')||document.querySelector('#material-health-dashboard');
  if(!control&&!overview)return;
  const session=readAccountSession();
  const current=el=>el?.isConnected&&readAccountSession()?.token===session?.token;

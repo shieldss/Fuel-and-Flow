@@ -367,7 +367,8 @@ test('Appearance includes platform-inspired base swatches alongside the custom p
  const html=element('#app').innerHTML;
  assert.match(html,/aria-label="iOS base colors"/);
  assert.match(html,/aria-label="Material You base colors"/);
- assert.equal((html.match(/data-base-preset="#[0-9a-f]{6}"/g)||[]).length,8);
+ assert.match(html,/aria-label="Material Health base colors"/);
+ assert.equal((html.match(/data-base-preset="#[0-9a-f]{6}"/g)||[]).length,12);
  assert.match(html,/id="choose-theme-base"[^>]*aria-haspopup="dialog"/);
 });
 
@@ -623,4 +624,33 @@ test('Plan lookup does not save during review and an opted-in scaled portion has
   assert.ok(storage().plans[date].meals.some(m=>m.name===name&&m.calories===150));
   assert.deepEqual(storage().days,before.days);
  }finally{global.fetch=oldFetch;}
+});
+
+test('Material Health is selectable and provides customizable overview and filtered Trends',async()=>{
+ const previous=storage().profile.theme;
+ await click({action:'nav',view:'settings',panel:'app'});
+ assert.match(element('#app').innerHTML,/Material Health Light/);
+ element('#settings').onsubmit({preventDefault(){},target:{values:{theme:'material-health-light'}}});
+ assert.equal(storage().profile.theme,'material-health-light');
+ await click({action:'nav',view:'today',panel:'overview'});
+ const html=element('#app').innerHTML;
+ assert.match(html,/id="material-health-dashboard"/);
+ assert.match(html,/data-dashboard-card="next"/);
+ assert.match(html,/data-dashboard-card="hydration"/);
+ assert.match(html,/data-dashboard-card="checkin"/);
+ assert.doesNotMatch(html,/data-dashboard-card="recovery"/);
+ assert.match(html,/dashboard-customize/);
+ await click({action:'dashboard-customize'});
+ assert.match(element('#mh-customizer').innerHTML,/Restore default layout/);
+ assert.match(element('#mh-customizer').innerHTML,/Display density/);
+ element('#mh-done').onclick();
+ assert.equal(storage().dashboardPrefs.density,'comfortable');
+ assert.ok(storage().dashboardPrefs.hidden.includes('recovery'));
+ await click({action:'nav',view:'insights',panel:'summary'});
+ assert.match(element('#app').innerHTML,/material-health-trend-cards/);
+ await click({action:'material-trend-filter',filter:'bjj'});
+ assert.match(element('#app').innerHTML,/aria-pressed="true" data-action="material-trend-filter" data-filter="bjj"/);
+ await click({action:'nav',view:'settings',panel:'app'});
+ element('#settings').onsubmit({preventDefault(){},target:{values:{theme:previous}}});
+ assert.equal(storage().profile.theme,previous);
 });
