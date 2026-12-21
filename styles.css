@@ -13,9 +13,9 @@
 .swipe-meal{position:relative;overflow:hidden;border-top:1px solid var(--line)}.swipe-meal .meal-front{position:relative;z-index:1;border-top:0;margin:0;background:var(--surface);touch-action:pan-y;transition:transform .18s ease;user-select:none;min-height:96px}.swipe-open .meal-front{transform:translateX(var(--swipe-width,144px))}.swipe-dragging .meal-front{transition:none}.meal-swipe-actions{position:absolute;inset:7px auto 7px 0;display:flex;gap:0;width:var(--swipe-width,144px);opacity:0;pointer-events:none}.swipe-open .meal-swipe-actions,.swipe-dragging .meal-swipe-actions{opacity:1;pointer-events:auto}.swipe-action{width:72px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;font-size:12px;font-weight:750;color:#fff;min-height:44px}.swipe-action svg{width:23px;height:23px}.swipe-edit{background:#245cba;border-radius:10px 0 0 10px}.swipe-delete{background:#c33d48;border-radius:0 10px 10px 0}.swipe-action:focus-visible{outline-offset:-4px}@media(prefers-reduced-motion:reduce){.swipe-meal .meal-front{transition:none}}
 .meal-front:focus-visible{outline:3px solid var(--blue);outline-offset:-3px}
 
-.swipe-meal .meal-front{padding-left:36px}.swipe-hint{position:absolute;left:0;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:30px;min-height:44px;padding:0;margin:0;background:transparent;color:var(--muted)}.swipe-hint svg{width:14px;height:14px;color:inherit}.swipe-hint:hover,.swipe-hint:focus-visible{color:var(--green);background:var(--bg)}.swipe-open .swipe-hint{visibility:hidden}.swipe-copy{background:#7661b3;border-radius:10px 0 0 10px}.meal-swipe-actions .swipe-action:not(:first-child):not(:last-child){border-radius:0}.meal-swipe-actions .swipe-action:last-child{border-radius:0 10px 10px 0}
+.swipe-meal .meal-front{padding-left:0}.swipe-copy{background:#7661b3;border-radius:10px 0 0 10px}.meal-swipe-actions .swipe-action:not(:first-child):not(:last-child){border-radius:0}.meal-swipe-actions .swipe-action:last-child{border-radius:0 10px 10px 0}
 
-.swipe-meal .meal-front.meal-time-swipe{padding-left:0}.meal-time-swipe .meal-time{position:relative;align-self:stretch;padding-bottom:44px}.meal-time-swipe .meal-time .swipe-hint{left:50%;top:50%;transform:translate(-50%,-50%)}
+.swipe-meal .meal-front.meal-time-swipe{padding-left:0}.meal-time-swipe .meal-time{position:relative;align-self:stretch;padding-bottom:0}
 
 .nutrition-profile{display:inline-flex;align-items:center;gap:6px;margin:4px 0}.nutrition-profile svg{width:15px;height:15px}.bjj-profile{background:#dce8ff;color:#245cba}.nutrition-row{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.nutrition-row .macro strong .small{display:block;font-size:11px;margin-top:3px}.nutrition-remaining{font-size:10px;color:var(--muted);margin-top:7px;line-height:1.5}.goal-profiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:18px 0}.goal-profile-card{border:1px solid var(--line);border-radius:14px;padding:18px;background:var(--bg)}.goal-profile-card .card-head svg{width:22px;height:22px;color:var(--green)}.bjj-goals{border-top:3px solid #245cba}.macro-info{display:grid;gap:6px;margin-top:15px;font-size:11px;color:var(--muted);line-height:1.5}.macro-warning{color:var(--muted);padding:8px;border:1px solid var(--line);border-radius:8px}.goal-total td,.goal-total th{font-weight:750;background:var(--bg)}.meal-goal-preview{padding:15px;background:var(--bg);border-radius:12px;margin-top:20px}.meal-goal-preview .nutrition-row{gap:9px}.meal-goal-preview .macro strong{font-size:19px}@media(max-width:1100px){.goal-profiles{grid-template-columns:1fr}}@media(max-width:700px){.nutrition-row{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* Existing blue theme, shared surfaces and responsive spacing. */
@@ -63,7 +63,7 @@
 .energy-checkin-fields .field{justify-content:space-between}
 
 
-.timeline-swipe{border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);min-width:0}.timeline-swipe .fuel-event-card.meal-front{padding:14px 14px 14px 38px;border:0;border-radius:0;box-shadow:none;display:block}.timeline-swipe .meal-swipe-actions{inset:0 auto 0 0}.timeline-swipe .swipe-action{border-radius:0!important}.timeline-swipe .swipe-hint{width:30px;left:2px}.fuel-event.gap .timeline-swipe{border:1px dashed var(--fuel-amber-line);border-left:4px solid var(--fuel-amber-line)}.fuel-event.gap .timeline-swipe .fuel-event-card{border:0}.gap-edit-meal{width:100%;justify-content:flex-start;margin:8px 0;text-align:left;white-space:normal}.timeline-swipe .meal-front:focus-visible{outline-offset:-3px}@media(max-width:700px){.timeline-swipe{border-radius:11px}.timeline-swipe .fuel-event-card.meal-front{padding:12px 12px 12px 34px}.timeline-swipe .swipe-hint{left:0;width:28px}}
+.timeline-swipe{border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);min-width:0}.timeline-swipe .fuel-event-card.meal-front{padding:14px;border:0;border-radius:0;box-shadow:none;display:block}.timeline-swipe .meal-swipe-actions{inset:0 auto 0 0}.timeline-swipe .swipe-action{border-radius:0!important}.fuel-event.gap .timeline-swipe{border:1px dashed var(--fuel-amber-line);border-left:4px solid var(--fuel-amber-line)}.fuel-event.gap .timeline-swipe .fuel-event-card{border:0}.gap-edit-meal{width:100%;justify-content:flex-start;margin:8px 0;text-align:left;white-space:normal}.timeline-swipe .meal-front:focus-visible{outline-offset:-3px}@media(max-width:700px){.timeline-swipe{border-radius:11px}.timeline-swipe .fuel-event-card.meal-front{padding:12px}}
 
 
 /* Today: common actions first; the detailed views remain available. */
@@ -189,8 +189,8 @@
 
 .exercise-planned{min-width:0;border:0;border-radius:11px}
 .exercise-planned .meal-front{display:block;min-height:0;padding:0;background:transparent}
-.exercise-planned .exercise-tile{width:100%;padding-inline-end:34px}
-.exercise-planned .swipe-hint{inset-inline-start:auto;inset-inline-end:1px}
+.exercise-planned .exercise-tile{width:100%;padding-inline-end:12px}
+
 .exercise-planned .meal-swipe-actions{inset-block:0}
 .exercise-planned .swipe-action{border-radius:10px}
 #overview-exercise{scroll-margin-top:90px}
@@ -234,7 +234,7 @@
 .exercise-trend-day-body .text-button{min-height:44px}
 @media(max-width:640px){.exercise-trend-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.exercise-trend-categories{grid-template-columns:minmax(0,1fr)}}
 
-.quick-plan .swipe-meal .meal-front{display:block;min-height:0;padding:0 0 0 31px}
+.quick-plan .swipe-meal .meal-front{display:block;min-height:0;padding:0}
 .quick-plan .quick-plan-row{border:0;padding-block:4px}
 .quick-plan .quick-plan-text{gap:2px}
 .quick-plan .quick-plan-text>.nutrition{margin-top:0}
@@ -323,3 +323,9 @@
  .brand>.mobile-profile{display:flex;margin-left:auto;flex:none;padding:0}
  .mobile-profile .profile-link-name{display:none}
 }
+
+/* Swipe surfaces expose row actions only when revealed, without a visible hint. */
+.drink-swipe .meal-front{min-height:0;padding:14px 0;border-bottom:0}
+.exercise-planned .exercise-swipe-front{min-height:0}
+
+.saved-food-swipe .meal-front{min-height:0;padding:14px 0;border:0}

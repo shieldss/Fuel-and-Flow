@@ -527,8 +527,8 @@ body[data-theme="cards"] main:is([data-view="plan"][data-panel="meals"],[data-vi
 body[data-theme="cards"] main:is([data-view="plan"][data-panel="meals"],[data-view="foods"]) .card > .swipe-meal .meal-front {
  padding:var(--cards-row-padding);padding-inline-start:var(--cards-swipe-start,var(--cards-row-padding))
 }
-body[data-theme="cards"] main[data-view="foods"] {--cards-swipe-start:44px}
-body[data-theme="cards"] main[data-view="foods"] .card > .swipe-meal .swipe-hint {left:4px}
+body[data-theme="cards"] main[data-view="foods"] {--cards-swipe-start:var(--cards-row-padding)}
+
 body[data-theme="cards"] main[data-view="foods"] .card > .saved-food-row {
  background:var(--page-insert);padding:var(--cards-row-padding)
 }
@@ -548,9 +548,7 @@ body[data-theme="cards"] main[data-view="plan"][data-panel="meals"] .card > .swi
 body[data-theme="cards"] main[data-view="plan"][data-panel="meals"] .meal-time-swipe .meal-time {
  align-self:start;padding-block-end:0;min-width:44px
 }
-body[data-theme="cards"] main[data-view="plan"][data-panel="meals"] .meal-time-swipe .meal-time .swipe-hint {
- position:static;transform:none;margin-inline:auto
-}
+
 body[data-theme="cards"] main[data-view="plan"][data-panel="meals"] .meal-buttons .btn {
  min-height:44px;white-space:nowrap
 }

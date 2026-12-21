@@ -664,7 +664,7 @@ test('Material Health redesign groups logging, uses meal cards, and provides the
  const dashboard=element('#app').innerHTML;
  assert.match(dashboard,/mh-date-picker/);assert.match(dashboard,/mh-segmented/);assert.match(dashboard,/data-panel="log"/);
  assert.match(dashboard,/mh-checkin-primary/);assert.match(dashboard,/mh-nutrition-hero/);
- assert.match(dashboard,/icons\/logo.svg\?v=2.24.51/);
+ assert.match(dashboard,/icons\/logo.svg\?v=2.24.52/);
  await click({action:'section',group:'today',panel:'log'});
  assert.match(element('#app').innerHTML,/Log your day/);
  assert.match(element('#app').innerHTML,/mh-log-grid/);
@@ -682,5 +682,33 @@ test('Material Health redesign groups logging, uses meal cards, and provides the
  await click({action:'material-account-menu'});
  assert.match(element('#modal').innerHTML,/Account & Health Connect/);
  assert.match(element('#modal').innerHTML,/Design test/);
+ element('#modal').close();
+});
+
+test('Material Health restores swipe actions on planned meals, drinks and saved foods without visible hint icons',async()=>{
+ const fixture=emptyState(),date=dateKey();
+ fixture.profile.theme='material-health-dark';
+ fixture.plans[date]={meals:[{id:'swipe-plan',name:'Planned oats',portion:'1 bowl',time:'09:00',calories:420,protein:35,carbs:45,fat:12}],notes:''};
+ fixture.days[date]={meals:[],drinks:[{id:'swipe-water',type:'Water',time:'10:00',ounces:16,calories:0,protein:0,carbs:0,fat:0}]};
+ fixture.savedFoods=[{id:'swipe-saved',name:'Saved oats',time:'09:00',portion:'1 bowl',calories:420,protein:35,carbs:45,fat:12}];
+ memory.set('fuel-and-flow-v1',JSON.stringify(fixture));
+ await import('../app.js?restored-swipes');
+ const html=()=>element('#app').innerHTML;
+ await click({action:'nav',view:'plan',panel:'meals'});await click({action:'plan-day',date});
+ assert.match(html(),/class="swipe-meal mh-plan-swipe" data-swipe-width="216"/);
+ assert.match(html(),/class="card mh-meal-card meal-front"/);
+ for(const action of ['swap-plan','edit-planned-meal','delete-planned-meal'])assert.match(html(),new RegExp('swipe-action[^>]*data-action="'+action+'"'));
+ assert.doesNotMatch(html(),/swipe-hint|data-swipe-toggle/);
+ await click({action:'open-day',date});await click({action:'nav',view:'today',panel:'hydration'});
+ assert.match(html(),/swipe-meal drink-swipe/);assert.match(html(),/swipe-action[^>]*data-action="edit-drink"/);
+ assert.doesNotMatch(html(),/swipe-hint|data-swipe-toggle/);
+ await click({action:'nav',view:'foods',panel:'saved'});
+ assert.match(html(),/swipe-meal saved-food-swipe/);assert.match(html(),/swipe-action[^>]*data-action="edit-library" data-kind="saved"/);
+ assert.doesNotMatch(html(),/swipe-hint|data-swipe-toggle/);
+ await click({action:'edit-library',kind:'saved',index:'0'});assert.match(element('#modal').innerHTML,/Edit saved food/);
+ const form=element('#meal-form');form.values={...fixture.savedFoods[0],name:'Edited oats',servings:'1'};
+ form.onsubmit({preventDefault(){},target:form});
+ assert.equal(storage().savedFoods.length,1);assert.equal(storage().savedFoods[0].id,'swipe-saved');assert.equal(storage().savedFoods[0].name,'Edited oats');
+ assert.deepEqual(storage().days[date].meals,[]);
  element('#modal').close();
 });
