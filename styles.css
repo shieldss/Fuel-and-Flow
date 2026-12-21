@@ -295,3 +295,15 @@
 .hydration-schedule-panel li small{display:block;color:var(--muted);margin-top:2px}
 .hydration-schedule-dose{text-align:right;white-space:nowrap}
 @media(max-width:660px){.hydration-schedule-grid{grid-template-columns:minmax(0,1fr)}}
+
+/* Health Connect source markers and imported daily total. */
+.health-source-icon{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;margin-inline-start:5px;flex:none;line-height:1}
+.health-source-icon svg{display:block;width:18px;height:18px}
+.checkin-weight-average .health-source-icon{margin-inline-start:3px}
+.health-exercise-summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;margin:0 0 10px;border:1px solid var(--line);border-radius:11px;background:var(--lime)}
+.health-exercise-summary>div{min-width:0;display:grid;gap:3px}
+.health-exercise-summary>div>strong{display:flex;align-items:center;gap:5px;font-size:14px}
+.health-exercise-summary .health-source-icon{margin:0}
+.health-exercise-minutes{font-size:22px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.health-exercise-minutes span{font-size:12px}
+.health-reset{margin-top:6px}
