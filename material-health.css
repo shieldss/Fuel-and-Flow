@@ -544,3 +544,10 @@ body[data-theme="material-health"] main[data-view="plan"] .grocery-card .list-he
  body[data-theme="material-health"] main[data-view="plan"] .schedule-row>b{padding:8px}
  body[data-theme="material-health"] main[data-view="plan"] .mh-week-strip{padding:5px}
 }
+
+body[data-theme="material-health"] .usual-category[data-meal-type="breakfast"]{background:var(--mh-amber);color:var(--mh-amber-ink)}
+body[data-theme="material-health"] .usual-category[data-meal-type="lunch"]{background:var(--mh-food);color:var(--mh-food-ink)}
+body[data-theme="material-health"] .usual-category[data-meal-type="dinner"]{background:var(--mh-exercise);color:var(--mh-exercise-ink)}
+body[data-theme="material-health"] .usual-category[data-meal-type="snack"]{background:var(--mh-next);color:var(--mh-next-ink)}
+body[data-theme="material-health"] .usual-category[data-meal-type="uncategorized"]{background:var(--theme-field);color:var(--muted)}
+body[data-theme="material-health"] .mh-food-library .actions .btn{min-height:40px;border-radius:999px}
