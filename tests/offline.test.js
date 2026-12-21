@@ -35,3 +35,23 @@ test('Liquid Glass can load its optional local engine offline without a CDN',()=
  assert.ok(existsSync(resolve(root,engine.split('?')[0])));
  assert.match(read('vendor/liquid-glass.LICENSE.txt'),/Copyright \(c\) 2026 Bilal Abdullah/);
 });
+
+test('brand logo escapes XML text and all current launcher icon URLs are precached',()=>{
+ const root=resolve(import.meta.dirname,'..');
+ const read=name=>readFileSync(resolve(root,name),'utf8');
+ const svg=read('icons/logo.svg'),html=read('index.html'),sw=read('sw.js');
+ assert.doesNotMatch(svg,/&(?!amp;|lt;|gt;|quot;|apos;|#\d+;|#x[\da-f]+;)/i);
+ assert.match(svg,/aria-label="Fuel &amp; Flow"/);
+ const version=JSON.parse(read('version.json')).version;
+ const manifest=JSON.parse(read('manifest.webmanifest'));
+ assert.ok(html.includes('./manifest.webmanifest?v='+version));
+ assert.ok(sw.includes("'./manifest.webmanifest?v="+version+"'"));
+ assert.ok(html.includes('./icons/icon-192.png?v='+version));
+ for(const {src} of manifest.icons){
+  assert.ok(src.endsWith('?v='+version));
+  assert.ok(sw.includes("'"+src+"'"));
+  assert.ok(existsSync(resolve(root,src.split('?')[0])));
+ }
+ assert.ok(read('app.js').includes('./icons/logo.svg?v='+version));
+ assert.ok(sw.includes("'./icons/logo.svg?v="+version+"'"));
+});
