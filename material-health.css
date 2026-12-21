@@ -433,3 +433,43 @@ body[data-theme="material-health"] .fuel-timeline .fuel-legend .meal,body[data-t
  body[data-theme="material-health"] .fuel-timeline .fuel-energy-reading{padding:8px}
  body[data-theme="material-health"] .fuel-timeline .checkpoint-macro{padding:8px}
 }
+
+/* Food library: shared Material Health surfaces, controls and nutrient colors. */
+body[data-theme="material-health"] main[data-view="foods"] .section-nav{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:3px}
+body[data-theme="material-health"] main[data-view="foods"] .section-nav button{min-width:0;min-height:40px;padding:8px 5px;font-weight:700}
+body[data-theme="material-health"] .mh-food-library{background:transparent;padding:0}
+body[data-theme="material-health"] .mh-food-library>.card-head{background:var(--mh-food);border-radius:24px;padding:18px;flex-wrap:wrap;gap:12px}
+body[data-theme="material-health"] .mh-food-library>.card-head h2{font-size:23px;letter-spacing:-.5px;margin:0 0 4px}
+body[data-theme="material-health"] .mh-food-library>.card-head .actions{flex-wrap:wrap;gap:6px}
+body[data-theme="material-health"] .mh-food-library>.card-head .btn.secondary{background:var(--surface);color:var(--mh-food-ink)}
+body[data-theme="material-health"] .mh-food-library .list-search{background:var(--surface);border:0;border-radius:20px;padding:10px;gap:8px}
+body[data-theme="material-health"] .mh-food-library :is(input,select){background:var(--theme-field);border:0;border-radius:14px;color:var(--ink);min-height:42px;min-width:0}
+body[data-theme="material-health"] .mh-food-library .usual-food-controls{background:var(--surface);border:0;border-radius:20px;padding:14px;margin-bottom:14px}
+body[data-theme="material-health"] .mh-food-library .swipe-meal{border:0;border-radius:22px;box-shadow:none;margin:10px 0;overflow:hidden}
+body[data-theme="material-health"] .mh-food-library .meal-front{display:block;background:var(--surface);border:0;border-radius:22px;padding:18px;min-width:0}
+body[data-theme="material-health"] .mh-food-library .meal-body{min-width:0}
+body[data-theme="material-health"] .mh-food-library .meal-front h3{font-size:18px;line-height:1.35;margin:0 0 8px;overflow-wrap:anywhere}
+body[data-theme="material-health"] .mh-food-library .usual-category{background:var(--mh-food);color:var(--mh-food-ink);border:0;border-radius:999px}
+body[data-theme="material-health"] .mh-library-macros{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}
+body[data-theme="material-health"] .mh-library-macro{background:var(--mh-food);color:var(--mh-food-ink);border-radius:14px;padding:10px;min-width:0}
+body[data-theme="material-health"] .mh-library-macro span{display:block;font-size:11px;font-weight:650}
+body[data-theme="material-health"] .mh-library-macro strong{display:block;font-size:20px;line-height:1.4;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+body[data-theme="material-health"] .mh-library-macro small{font-size:10px;font-weight:600}
+body[data-theme="material-health"] .mh-library-protein{background:var(--mh-sleep);color:var(--mh-protein)}
+body[data-theme="material-health"] .mh-library-carbs{background:var(--mh-amber);color:var(--mh-amber-ink)}
+body[data-theme="material-health"] .mh-library-fat{background:var(--mh-food);color:var(--mh-fat)}
+body[data-theme="material-health"] .mh-food-library .meal-details{background:var(--theme-field);border:0;border-radius:14px;padding:10px 12px;margin:10px 0}
+body[data-theme="material-health"] .mh-food-library .meal-front .actions{gap:8px;flex-wrap:wrap;margin-top:12px}
+body[data-theme="material-health"] .mh-food-library .meal-front .btn.soft{background:var(--mh-food);color:var(--mh-food-ink)}
+body[data-theme="material-health"] .mh-food-library .meal-front .text-button{min-height:40px}
+body[data-theme="material-health"] .mh-food-library .pagination{background:var(--surface);border-radius:20px;padding:10px}
+body[data-theme="material-health"] .mh-food-library .empty{background:var(--surface);border:0;border-radius:20px;padding:24px}
+@media(max-width:700px){
+ body[data-theme="material-health"] .mh-food-library>.card-head{padding:14px}
+ body[data-theme="material-health"] .mh-food-library .meal-front{padding:14px}
+ body[data-theme="material-health"] .mh-library-macros{gap:5px}
+ body[data-theme="material-health"] .mh-library-macro{padding:8px 5px}
+ body[data-theme="material-health"] .mh-library-macro strong{font-size:16px}
+ body[data-theme="material-health"] .mh-library-macro span{font-size:10px}
+ body[data-theme="material-health"] .mh-food-library .usual-food-controls{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
