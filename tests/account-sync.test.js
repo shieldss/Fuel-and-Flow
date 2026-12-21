@@ -79,3 +79,30 @@ test('account transport uses bearer headers, no cache, and returns conflicts',as
  assert.deepEqual(await getAccountCloud(pair,send),{rev:0,record:null});
  assert.deepEqual(await putAccountCloud(pair,0,emptyState(),send),{retry:true});
 });
+
+test('sign-in endpoint distinguishes challenge rejection, verified account rejection and storage failure',async()=>{
+ const alg={name:'RSASSA-PKCS1-v1_5',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'};
+ const key=await crypto.subtle.generateKey(alg,true,['sign','verify']);
+ const jwk={...await crypto.subtle.exportKey('jwk',key.publicKey),kid:'diagnostic-fixture',alg:'RS256'};
+ const originalFetch=globalThis.fetch;
+ const now=Date.now(),c=await challenge(env,'web',now);
+ const payload={iss:'https://accounts.google.com',aud:env.GOOGLE_CLIENT_ID,sub:'fixture-diagnostic',email:'fixture@example.invalid',email_verified:true,hd:'example.invalid',nonce:c.nonce,iat:Math.floor(now/1000),exp:Math.floor(now/1000)+600};
+ const jwt=async p=>{const head=b64(JSON.stringify({alg:'RS256',kid:jwk.kid}))+'.'+b64(JSON.stringify(p));return head+'.'+b64(await crypto.subtle.sign(alg,key.privateKey,Buffer.from(head)));};
+ let storeCalls=0;
+ const storage=new Storage(),owner=new AccountOwner({storage},env);
+ const liveEnv={...env,ACCOUNTS:{idFromName:x=>x,get:()=>({login:(...args)=>{storeCalls++;return owner.login(...args);}})}};
+ const call=(challenge,idToken,e=liveEnv)=>worker.fetch(new Request('https://example.com/v1/auth/google',{method:'POST',headers:{origin:env.APP_ORIGIN},body:JSON.stringify({challenge,idToken})}),e);
+ try{
+  globalThis.fetch=async url=>{assert.equal(url,'https://www.googleapis.com/oauth2/v3/certs');return Response.json({keys:[jwk]});};
+  const valid=await jwt(payload);
+  let r=await call(c.challenge+'bad',valid);assert.equal(r.status,401);assert.equal((await r.json()).code,'challenge_invalid');
+  r=await call((await challenge(env,'web',now-360000)).challenge,valid);assert.equal((await r.json()).code,'challenge_expired');
+  for(const [patch,code,status] of [[{aud:'different'},'google_client_mismatch',401],[{nonce:'different'},'google_nonce_mismatch',401],[{email:'other@example.invalid'},'google_account_not_allowed',403]]){
+   r=await call(c.challenge,await jwt({...payload,...patch}));assert.equal(r.status,status);assert.equal((await r.json()).code,code);
+  }
+  assert.equal(storeCalls,0);
+  r=await call(c.challenge,valid,{...env,ACCOUNTS:{idFromName:()=>{throw Error('internal storage detail');}}});assert.equal(r.status,503);const error=await r.json();assert.equal(error.code,'account_storage_unavailable');assert.ok(!JSON.stringify(error).includes('internal storage detail'));
+  r=await call(c.challenge,valid);assert.equal(r.status,200);assert.equal((await r.json()).scope,'web');
+  r=await call(c.challenge,valid);assert.equal(r.status,409);assert.equal((await r.json()).code,'session_not_created');
+ }finally{globalThis.fetch=originalFetch;}
+});

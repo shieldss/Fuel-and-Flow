@@ -5,6 +5,8 @@ const MAX=4*1024*1024, CHUNK=256*1024, SESSION=24*3600000;
 const hex=/^[a-f0-9]{64}$/;
 const headers={'cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer'};
 const reply=(data,status=200)=>Response.json(data,{status,headers});
+class LoginError extends Error{constructor(code,status=401){super(code);this.code=code;this.status=status;}}
+const loginFailure=(err,fallback,status=401)=>{const failure=err instanceof LoginError?err:new LoginError(fallback,status);return reply({error:'Sign-in could not be completed',code:failure.code},failure.status);};
 const b64=bytes=>{let s='';for(let i=0;i<bytes.length;i+=16384)s+=String.fromCharCode(...bytes.subarray(i,i+16384));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');};
 const unb64=s=>{if(typeof s!=='string'||!/^[A-Za-z0-9_-]+$/.test(s))throw Error('invalid encoding');return Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));};
 const random=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,'0')).join('');
@@ -14,24 +16,27 @@ function ready(env){return hex.test(env.ACCOUNT_MASTER_KEY||'')&&hex.test(env.AC
 async function bounded(req,limit=MAX){let size=0,parts=[];const reader=req.body?.getReader();if(!reader)throw Error('missing body');try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>limit){await reader.cancel();throw Error('too large');}parts.push(value);}const bytes=new Uint8Array(size);let pos=0;for(const part of parts){bytes.set(part,pos);pos+=part.length;}return JSON.parse(dec.decode(bytes));}finally{reader.releaseLock();}}
 async function mac(secret,value){const key=await crypto.subtle.importKey('raw',enc.encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']);return b64(new Uint8Array(await crypto.subtle.sign('HMAC',key,enc.encode(value))));}
 export async function challenge(env,client,now=Date.now()){if(!['web','android'].includes(client))throw Error('invalid client');const body=b64(enc.encode(JSON.stringify({nonce:random(),client,expires:now+5*60000})));return {challenge:body+'.'+await mac(env.ACCOUNT_AUTH_KEY,body),nonce:JSON.parse(dec.decode(unb64(body))).nonce};}
-async function checkChallenge(env,value,now){if(typeof value!=='string'||value.length>800)throw Error('invalid challenge');const [body,signature,extra]=value.split('.');if(extra!==undefined||!same(signature,await mac(env.ACCOUNT_AUTH_KEY,body)))throw Error('invalid challenge');const p=JSON.parse(dec.decode(unb64(body)));if(!hex.test(p.nonce)||!['web','android'].includes(p.client)||p.expires<now||p.expires>now+5*60000)throw Error('expired challenge');return p;}
+async function checkChallenge(env,value,now){if(typeof value!=='string'||value.length>800)throw Error('invalid challenge');const [body,signature,extra]=value.split('.');if(extra!==undefined||!same(signature,await mac(env.ACCOUNT_AUTH_KEY,body)))throw Error('invalid challenge');const p=JSON.parse(dec.decode(unb64(body)));if(!hex.test(p.nonce)||!['web','android'].includes(p.client)||p.expires<now||p.expires>now+5*60000)throw new LoginError('challenge_expired');return p;}
 let jwks=null;
-async function googleKeys(){if(jwks?.expires>Date.now())return jwks.keys;const res=await fetch('https://www.googleapis.com/oauth2/v3/certs',{redirect:'error'});if(!res.ok)throw Error('Google unavailable');const data=await res.json();if(!Array.isArray(data.keys))throw Error('invalid keys');jwks={keys:data.keys,expires:Date.now()+Math.min(3600,Number(/max-age=(\d+)/.exec(res.headers.get('cache-control')||'')?.[1])||300)*1000};return jwks.keys;}
+async function googleKeys(){if(jwks?.expires>Date.now())return jwks.keys;const res=await fetch('https://www.googleapis.com/oauth2/v3/certs',{redirect:'error'});if(!res.ok)throw new LoginError('google_keys_unavailable',503);const data=await res.json();if(!Array.isArray(data.keys))throw new LoginError('google_keys_unavailable',503);jwks={keys:data.keys,expires:Date.now()+Math.min(3600,Number(/max-age=(\d+)/.exec(res.headers.get('cache-control')||'')?.[1])||300)*1000};return jwks.keys;}
 export async function verifyGoogleToken(token,env,nonce,{now=Date.now(),keys=googleKeys}={}){
  if(typeof token!=='string'||token.length>15000)throw Error('invalid token');
  const parts=token.split('.');if(parts.length!==3)throw Error('invalid token');
  const h=JSON.parse(dec.decode(unb64(parts[0]))),p=JSON.parse(dec.decode(unb64(parts[1])));
  if(h.alg!=='RS256'||typeof h.kid!=='string')throw Error('invalid algorithm');
- let list=await keys(),jwk=list.find(k=>k.kid===h.kid&&k.kty==='RSA'&&(!k.alg||k.alg==='RS256'));if(!jwk&&keys===googleKeys){jwks=null;list=await keys();jwk=list.find(k=>k.kid===h.kid&&k.kty==='RSA'&&(!k.alg||k.alg==='RS256'));}if(!jwk)throw Error('unknown key');
+ let list;try{list=await keys();}catch{throw new LoginError('google_keys_unavailable',503);}let jwk=list.find(k=>k.kid===h.kid&&k.kty==='RSA'&&(!k.alg||k.alg==='RS256'));if(!jwk&&keys===googleKeys){jwks=null;try{list=await keys();}catch{throw new LoginError('google_keys_unavailable',503);}jwk=list.find(k=>k.kid===h.kid&&k.kty==='RSA'&&(!k.alg||k.alg==='RS256'));}if(!jwk)throw Error('unknown key');
  const key=await crypto.subtle.importKey('jwk',jwk,{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['verify']);
  if(!await crypto.subtle.verify('RSASSA-PKCS1-v1_5',key,unb64(parts[2]),enc.encode(parts.slice(0,2).join('.'))))throw Error('invalid signature');
  const sec=now/1000;
- if(!['https://accounts.google.com','accounts.google.com'].includes(p.iss)||p.aud!==env.GOOGLE_CLIENT_ID||!Number.isFinite(p.exp)||p.exp<=sec||!Number.isFinite(p.iat)||p.iat>sec+60||p.iat<sec-3600||!same(p.nonce,nonce)||typeof p.sub!=='string'||!p.sub||p.sub.length>255)throw Error('invalid claims');
+ if(!['https://accounts.google.com','accounts.google.com'].includes(p.iss)||typeof p.sub!=='string'||!p.sub||p.sub.length>255)throw Error('invalid claims');
+ if(p.aud!==env.GOOGLE_CLIENT_ID)throw new LoginError('google_client_mismatch');
+ if(!Number.isFinite(p.exp)||p.exp<=sec||!Number.isFinite(p.iat)||p.iat>sec+60||p.iat<sec-3600)throw new LoginError('google_token_expired');
+ if(!same(p.nonce,nonce))throw new LoginError('google_nonce_mismatch');
  const subs=(env.ALLOWED_GOOGLE_SUBS||'').split(',').map(x=>x.trim()).filter(Boolean),emails=(env.ALLOWED_GOOGLE_EMAILS||'').toLowerCase().split(',').map(x=>x.trim()).filter(Boolean);
  const email=typeof p.email==='string'?p.email.toLowerCase():'';
  // A verified third-party email is not sufficient unless Google is authoritative for it.
  const authoritative=email.endsWith('@gmail.com')||(p.hd&&email.endsWith('@'+p.hd));
- if(env.ALLOW_PUBLIC_SIGNUP!=='true'&&!subs.includes(p.sub)&&!(p.email_verified===true&&authoritative&&emails.includes(email)))throw Error('account not allowed');
+ if(env.ALLOW_PUBLIC_SIGNUP!=='true'&&!subs.includes(p.sub)&&!(p.email_verified===true&&authoritative&&emails.includes(email)))throw new LoginError('google_account_not_allowed',403);
  return {accountId:await sha('google:'+p.sub),email:p.email_verified===true?email:'',name:typeof p.name==='string'?p.name.slice(0,150):''};
 }
 async function cryptoKey(env,accountId){const ikm=await crypto.subtle.importKey('raw',enc.encode(env.ACCOUNT_MASTER_KEY),'HKDF',false,['deriveKey']);return crypto.subtle.deriveKey({name:'HKDF',hash:'SHA-256',salt:enc.encode(accountId),info:enc.encode('fuel-flow-managed-v1')},ikm,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);}
@@ -102,12 +107,16 @@ export default {async fetch(req,env){
  try{
   if(path==='/v1/auth/challenge'&&req.method==='POST'){const p=await bounded(req,1000);if((origin&&p.client!=='web')||(!origin&&p.client!=='android'))return wrap(reply({error:'Invalid client'},400));return wrap(reply(await challenge(env,p.client)));}
   if(path==='/v1/auth/google'&&req.method==='POST'){
-   const p=await bounded(req,20000),c=await checkChallenge(env,p.challenge,Date.now());if((origin&&c.client!=='web')||(!origin&&c.client!=='android'))return wrap(reply({error:'Invalid client'},400));
-   const user=await verifyGoogleToken(p.idToken,env,c.nonce);
-   const store=env.ACCOUNTS.get(env.ACCOUNTS.idFromName(user.accountId));
-   // Private Durable Object RPC binding, not an HTTP destination. No Google token, email or name is sent to storage.
-   const session=await store.login(user.accountId,{client:c.client,nonce:c.nonce,expires:c.expires});
-   return wrap(session?reply({...session,email:user.email,name:user.name}):reply({error:'Sign-in expired or device limit reached'},409));
+   let p,c,user;
+   try{p=await bounded(req,20000);c=await checkChallenge(env,p.challenge,Date.now());}catch(err){return wrap(loginFailure(err,'challenge_invalid'));}
+   if((origin&&c.client!=='web')||(!origin&&c.client!=='android'))return wrap(reply({error:'Invalid client',code:'challenge_invalid'},400));
+   try{user=await verifyGoogleToken(p.idToken,env,c.nonce);}catch(err){return wrap(loginFailure(err,'google_token_rejected'));}
+   try{
+    const store=env.ACCOUNTS.get(env.ACCOUNTS.idFromName(user.accountId));
+    // Private Durable Object RPC binding, not an HTTP destination.
+    const session=await store.login(user.accountId,{client:c.client,nonce:c.nonce,expires:c.expires});
+    return wrap(session?reply({...session,email:user.email,name:user.name}):reply({error:'Sign-in expired or device limit reached',code:'session_not_created'},409));
+   }catch{return wrap(loginFailure(null,'account_storage_unavailable',503));}
   }
   if(!['/v1/account','/v1/diary','/v1/health/snapshot','/v1/auth/logout','/v1/auth/refresh'].includes(path))return wrap(reply({error:'Not found'},404));
   const auth=req.headers.get('authorization'),parts=tokenParts(auth?.replace(/^Bearer /,''));if(!parts)return wrap(reply({error:'Not authorized'},401));

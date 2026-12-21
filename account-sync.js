@@ -1,4 +1,4 @@
-import {ACCOUNT_API_ORIGIN,GOOGLE_CLIENT_ID} from './account-config.js?v=2.24.42';
+import {ACCOUNT_API_ORIGIN,GOOGLE_CLIENT_ID} from './account-config.js?v=2.24.43';
 import {validateBackup} from './core.js?v=2.24.34';
 const SESSION='fuel-and-flow-account-session-v1', BINDING='fuel-and-flow-account-binding-v1';
 const accountId=/^[a-f0-9]{64}$/;
@@ -30,6 +30,11 @@ export function applyAccountSettings(record,local){return {...structuredClone(re
 async function request(path,method,{session,body,send=fetch,origin=ACCOUNT_API_ORIGIN}={}){
  if(!/^https:\/\/[^/?#]+$/.test(origin))throw Error('Account sync is not configured.');
  const response=await send(origin+path,{method,headers:{...(session?{Authorization:'Bearer '+session.token}:{}),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{}),cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(15000)});
+ if(path==='/v1/auth/google'&&!response.ok){
+  const codes={challenge_invalid:'The sign-in challenge is no longer valid. Start a new sign-in.',challenge_expired:'The sign-in challenge expired. Start a new sign-in.',google_client_mismatch:'Google sign-in configuration does not match the account service (client mismatch).',google_token_expired:'Google returned an expired sign-in. Please try again.',google_nonce_mismatch:'Google sign-in did not match the current request. Start again.',google_account_not_allowed:'This Google account is not authorized for Fuel & Flow.',google_keys_unavailable:'The account service could not retrieve Google verification keys. Try again later.',google_token_rejected:'Google identity verification failed. Try again.',account_storage_unavailable:'Google identity was verified, but account storage is unavailable. Try again later.',session_not_created:'The sign-in expired, was already used or reached the device limit. Try again.'};
+  const result=await response.json().catch(()=>({})),code=result?.code;
+  throw Error(Object.hasOwn(codes,code)?codes[code]+' ('+code+')':'Google sign-in could not be completed. Please try again.');
+ }
  if(response.status===401)throw Error('Your account session is not valid. Sign in again.');
  if(response.status===409)return {retry:true};
  if(!response.ok)throw Error('Account service could not complete the request. Your local diary is unchanged.');
