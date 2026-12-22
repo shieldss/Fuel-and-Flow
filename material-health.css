@@ -594,3 +594,5 @@ body[data-theme="material-health"] .mh-checkin .mh-average{background:var(--surf
 @media(max-width:700px){
  body[data-theme="material-health"] .mh-checkin .checkin-highlight-grid .checkin-highlight{padding:9px 7px}
 }
+
+@media(max-width:700px){body[data-theme="material-health"] .mh-date-row:has(.mh-customize-button) .mh-customize-button{grid-column:2;justify-self:end}}
