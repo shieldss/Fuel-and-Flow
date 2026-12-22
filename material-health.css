@@ -363,8 +363,8 @@ body[data-theme="material-health"] :where(button:not(.swipe-action),[role="butto
 /* Rounded plan cards are the moving surface; the action tray sits behind them. */
 body[data-theme="material-health"] .mh-plan-swipe{border:0;border-radius:var(--theme-card-radius);min-width:0}
 body[data-theme="material-health"] .mh-plan-swipe .mh-meal-card{min-height:0}
-body[data-theme="material-health"] .mh-plan-swipe .meal-swipe-actions{inset-block:0;gap:3px}
-body[data-theme="material-health"] .mh-plan-swipe .swipe-action{flex:1;min-width:0;border-radius:14px}
+body[data-theme="material-health"] .mh-plan-swipe .meal-swipe-actions{inset-block:0;gap:0}
+body[data-theme="material-health"] .mh-plan-swipe .swipe-action{flex:1;min-width:0;border-radius:0}
 
 /* Overview timeline: keep the closed card footprint and reveal actions only on swipe. */
 body[data-theme="material-health"] .mh-timeline-entry{min-width:0;border-radius:16px}
@@ -577,3 +577,11 @@ body[data-theme="material-health"] .mh-event-exercise .mh-timeline-complete{back
  body[data-theme="material-health"] .mh-event .mh-timeline-complete{position:absolute;right:8px;top:12px;max-width:calc(100% - 60px);padding:4px 5px;font-size:9px}
  body[data-theme="material-health"] .mh-event .mh-timeline-complete span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }
+
+/* Keep cards and action trays distinct from pill-shaped controls. */
+body[data-theme="material-health"] .exercise-tile.btn{border-radius:16px}
+body[data-theme="material-health"] .exercise-planned{border-radius:16px}
+body[data-theme="material-health"] .mh-plan-swipe .meal-swipe-actions{gap:0;overflow:hidden;border-radius:24px 0 0 24px}
+body[data-theme="material-health"] .mh-plan-swipe .meal-swipe-actions .swipe-action{border-radius:0!important;margin:0;border:0}
+body[data-theme="material-health"] .appearance-colors{border-radius:24px!important}
+body[data-theme="material-health"] .appearance-accent{border-radius:16px}
