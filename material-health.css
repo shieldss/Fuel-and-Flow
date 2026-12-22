@@ -585,3 +585,12 @@ body[data-theme="material-health"] .mh-plan-swipe .meal-swipe-actions{gap:0;over
 body[data-theme="material-health"] .mh-plan-swipe .meal-swipe-actions .swipe-action{border-radius:0!important;margin:0;border:0}
 body[data-theme="material-health"] .appearance-colors{border-radius:24px!important}
 body[data-theme="material-health"] .appearance-accent{border-radius:16px}
+
+/* Expanded check-in values use the same surfaces as the primary metrics. */
+body[data-theme="material-health"] .mh-checkin .checkin-highlight-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:8px 0 0}
+body[data-theme="material-health"] .mh-checkin .checkin-highlight-grid .checkin-highlight{min-width:0;border:1px solid var(--line);border-radius:16px;background:var(--surface);padding:12px 10px}
+body[data-theme="material-health"] .mh-checkin .checkin-highlight-grid .checkin-highlight dt{white-space:normal;overflow-wrap:anywhere;align-items:flex-start}
+body[data-theme="material-health"] .mh-checkin .mh-average{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px 10px;margin:8px 0}
+@media(max-width:700px){
+ body[data-theme="material-health"] .mh-checkin .checkin-highlight-grid .checkin-highlight{padding:9px 7px}
+}
