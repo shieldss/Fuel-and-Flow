@@ -565,7 +565,7 @@ body[data-theme="material-health"] .mh-today-button{flex:none;white-space:nowrap
 }
 
 body[data-theme="material-health"] .mh-event{position:relative}
-body[data-theme="material-health"] .mh-event .mh-timeline-complete{display:inline-flex;align-items:center;justify-content:center;gap:4px;align-self:flex-end;margin-left:auto;flex:none;background:var(--mh-food);color:var(--mh-food-ink);border-radius:999px;padding:5px 8px;font-size:10px;font-weight:750;line-height:1.2;white-space:nowrap}
+body[data-theme="material-health"] .mh-event .mh-timeline-complete,body[data-theme="material-health"] .mh-meal-main .mh-plan-logged{display:inline-flex;align-items:center;justify-content:center;gap:4px;align-self:flex-end;margin-left:auto;flex:none;background:var(--mh-food);color:var(--mh-food-ink);border-radius:999px;padding:5px 8px;font-size:10px;font-weight:750;line-height:1.2;white-space:nowrap}
 body[data-theme="material-health"] .mh-timeline-complete svg{width:12px;height:12px;flex:none}
 body[data-theme="material-health"] .mh-event-hydration .mh-timeline-complete{background:var(--mh-water);color:var(--mh-water-ink)}
 body[data-theme="material-health"] .mh-event-exercise .mh-timeline-complete{background:var(--mh-next);color:var(--mh-next-ink)}
@@ -596,3 +596,6 @@ body[data-theme="material-health"] .mh-checkin .mh-average{background:var(--surf
 }
 
 @media(max-width:700px){body[data-theme="material-health"] .mh-date-row:has(.mh-customize-button) .mh-customize-button{grid-column:2;justify-self:end}}
+
+body[data-theme="material-health"] .mh-meal-main .mh-plan-logged{align-self:center;min-width:0;min-height:0;width:auto;height:auto;border:0;flex-direction:row}
+body[data-theme="material-health"] .mh-meal-main .mh-plan-logged svg{width:12px;height:12px;flex:none}
