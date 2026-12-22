@@ -603,3 +603,27 @@ body[data-theme="material-health"] .mh-meal-main .mh-plan-logged svg{width:12px;
 body[data-theme="material-health"] .mh-timeline .card-head h2{display:flex;align-items:center;gap:8px;min-width:0;margin:0}
 body[data-theme="material-health"] .mh-timeline .card-head h2 svg{width:20px;height:20px;flex:none;vertical-align:middle}
 body[data-theme="material-health"] .mh-timeline .card-head{align-items:center;gap:10px}
+
+/* Profile: dashboard-style identity, personal details and preference surfaces. */
+body[data-theme="material-health"] main[data-view="settings"][data-panel="profile"] .focus-card{background:transparent;border:0;box-shadow:none;padding:0}
+body[data-theme="material-health"] main[data-view="settings"][data-panel="profile"] .focus-card>h2{font-size:24px;letter-spacing:-.5px;margin:12px 0}
+body[data-theme="material-health"] main[data-view="settings"][data-panel="profile"] .profile-settings-summary{display:flex;align-items:center;gap:16px;background:var(--mh-exercise);border:0;border-radius:24px;padding:20px;margin:0 0 12px}
+body[data-theme="material-health"] main[data-view="settings"][data-panel="profile"] .profile-settings-summary strong{font-size:20px;color:var(--ink)}
+body[data-theme="material-health"] main[data-view="settings"][data-panel="profile"] .profile-settings-summary p{margin:5px 0 0;line-height:1.45}
+body[data-theme="material-health"] main[data-view="settings"][data-panel="profile"] #settings{display:grid;gap:14px;margin-top:16px}
+body[data-theme="material-health"] main[data-view="settings"][data-panel="profile"] #settings>.fields{background:var(--surface);border:0;border-radius:24px;padding:18px;gap:14px}
+body[data-theme="material-health"] main[data-view="settings"][data-panel="profile"] .field{min-width:0;font-weight:650;gap:7px}
+body[data-theme="material-health"] main[data-view="settings"][data-panel="profile"] .field :is(input,select,textarea){width:100%;min-width:0;box-sizing:border-box;background:var(--theme-field);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:12px;font:inherit;font-weight:400}
+body[data-theme="material-health"] main[data-view="settings"][data-panel="profile"] .field :is(input,select,textarea):focus-visible{outline:2px solid var(--green);outline-offset:2px}
+body[data-theme="material-health"] main[data-view="settings"][data-panel="profile"] .form-group{background:var(--mh-next);border:0;border-radius:24px;padding:18px;margin:0}
+body[data-theme="material-health"] main[data-view="settings"][data-panel="profile"] .form-group+.form-group{background:var(--mh-food)}
+body[data-theme="material-health"] main[data-view="settings"][data-panel="profile"] .form-group summary{font-size:16px;font-weight:750;color:var(--ink)}
+body[data-theme="material-health"] main[data-view="settings"][data-panel="profile"] .form-group .fields{margin-top:14px;gap:12px}
+body[data-theme="material-health"] main[data-view="settings"][data-panel="profile"] .form-group .field :is(input,textarea){background:var(--surface)}
+body[data-theme="material-health"] main[data-view="settings"][data-panel="profile"] .save-bar{background:var(--surface);border:0;border-radius:20px;padding:12px;gap:10px}
+@media(max-width:700px){
+ body[data-theme="material-health"] main[data-view="settings"][data-panel="profile"] #settings>.fields{grid-template-columns:repeat(2,minmax(0,1fr));padding:14px;gap:12px}
+ body[data-theme="material-health"] main[data-view="settings"][data-panel="profile"] #settings>.fields>.field:first-child{grid-column:1/-1}
+ body[data-theme="material-health"] main[data-view="settings"][data-panel="profile"] .profile-settings-summary,body[data-theme="material-health"] main[data-view="settings"][data-panel="profile"] .form-group{padding:14px}
+ body[data-theme="material-health"] main[data-view="settings"][data-panel="profile"] .form-group .fields{grid-template-columns:minmax(0,1fr)}
+}
