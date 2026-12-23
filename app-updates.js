@@ -1,4 +1,4 @@
-export const APP_VERSION='2.24.69';
+export const APP_VERSION='2.24.70';
 
 function versionParts(version){
  if(typeof version!=='string'||!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(version))throw Error('Invalid release version.');
