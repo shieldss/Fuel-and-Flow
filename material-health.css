@@ -676,3 +676,7 @@ body[data-theme="material-health"] main[data-view="coach"] .prompt-box{resize:ve
 /* Keep a visible, draggable part of the timeline card at every viewport width. */
 body[data-theme="material-health"] .mh-timeline-swipe .meal-swipe-actions{max-width:calc(100% - 48px);touch-action:pan-y;flex-wrap:nowrap}
 body[data-theme="material-health"] .mh-timeline-swipe .swipe-action{flex:1 1 0;overflow-wrap:anywhere;line-height:1.15}
+
+body[data-theme="material-health"] .mh-nutrition-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+body[data-theme="material-health"] .mh-nutrition-heading h2{font-size:18px;line-height:1.2;margin:0}
+body[data-theme="material-health"] .mh-nutrition-heading .nutrition-profile{margin-left:auto;flex:none;font-size:10px;white-space:nowrap}
