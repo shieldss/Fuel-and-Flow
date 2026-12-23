@@ -377,8 +377,8 @@ body[data-theme="material-health"] .mh-timeline-swipe .swipe-log{background:#397
 body[data-theme="material-health"] .mh-timeline-swipe .swipe-portion{background:#66518c}
 body[data-theme="material-health"] .mh-timeline-swipe .swipe-water{background:#246b9c}
 body[data-theme="material-health"] .mh-timeline-current .mh-event{box-shadow:inset 0 0 0 2px var(--green)}
-body[data-theme="material-health"] .mh-timeline-swipe.swipe-open .meal-front{transform:translateX(100%)}
-body[data-theme="material-health"] .mh-timeline-swipe[data-swipe-width="144"].swipe-open .meal-front{transform:translateX(min(144px,100%))}
+body[data-theme="material-health"] .mh-timeline-swipe.swipe-open .meal-front{transform:translateX(min(var(--swipe-width),calc(100% - 48px)))}
+body[data-theme="material-health"] .mh-timeline-swipe[data-swipe-width="144"].swipe-open .meal-front{transform:translateX(min(144px,calc(100% - 48px)))}
 body[data-theme="material-health"] .mh-timeline-swipe[data-swipe-width="144"] .swipe-action{flex-basis:50%}
 @media(min-width:701px){body[data-theme="material-health"] .mh-timeline-swipe .swipe-action{flex-basis:33%;font-size:9px}}
 
@@ -672,3 +672,7 @@ body[data-theme="material-health"] main[data-view="coach"] .prompt-box{resize:ve
  body[data-theme="material-health"] :is(main[data-view="settings"],main[data-view="coach"]) .fields{grid-template-columns:repeat(2,minmax(0,1fr))}
  body[data-theme="material-health"] :is(main[data-view="settings"],main[data-view="coach"]) .fields>.wide{grid-column:1/-1}
 }
+
+/* Keep a visible, draggable part of the timeline card at every viewport width. */
+body[data-theme="material-health"] .mh-timeline-swipe .meal-swipe-actions{max-width:calc(100% - 48px);touch-action:pan-y;flex-wrap:nowrap}
+body[data-theme="material-health"] .mh-timeline-swipe .swipe-action{flex:1 1 0;overflow-wrap:anywhere;line-height:1.15}
