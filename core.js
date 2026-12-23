@@ -29,7 +29,8 @@ export function range(s,period){let start=s,end=s;if(period==='week'){start=week
 export function workoutsForDate(state,date){
  const day=state.days[date],base=day?.trainingSnapshot||sessionsFor(date,state.weeklyTraining),overrides=day?.trainingTimingOverrides||[];
  const changes=new Map(overrides.map(x=>[x.id,x]));
- return base.flatMap(session=>{const change=changes.get(session.id);if(change?.removed)return [];return [change?{...session,...change}:{...session}];}).sort((a,b)=>(a.time||'99:99').localeCompare(b.time||'99:99'));
+ const extra=overrides.filter(x=>x.id.startsWith('date-exercise-')&&!x.removed&&x.title&&x.type&&!base.some(s=>s.id===x.id));
+ return [...base,...extra].flatMap(session=>{const change=changes.get(session.id);if(change?.removed)return [];return [change?{...session,...change}:{...session}];}).sort((a,b)=>(a.time||'99:99').localeCompare(b.time||'99:99'));
 }
 export const EXERCISE_TYPES=['BJJ','Weights','Walk','Other'];
 export const CHECKIN_TRAINING={BJJ:['bjjMinutes','bjjTimeOfDay','BJJ training'],Weights:['liftMinutes','liftTimeOfDay','Weights training'],Walk:['walkMinutes','walkTimeOfDay','Walking']};

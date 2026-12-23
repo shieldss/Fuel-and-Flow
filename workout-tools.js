@@ -1,4 +1,4 @@
-import {validateTraining,validateExercise,validateDateWorkoutOverride,workoutsForDate,freshDay,validDate,CHECKIN_TRAINING} from './core.js?v=2.22.0';
+import {validateTraining,validateExercise,validateDateWorkoutOverride,workoutsForDate,freshDay,validDate,CHECKIN_TRAINING} from './core.js?v=2.24.71';
 export function saveWorkout(state,workout,copyDays=[],originalId=null,id=()=>crypto.randomUUID()){
  if(!Array.isArray(copyDays)||copyDays.some(day=>!Number.isInteger(day)||day<0||day>6))throw Error('Choose valid weekdays for workout copies.');
  if(originalId&&!state.weeklyTraining.some(s=>s.id===originalId))throw Error('This workout no longer exists. Reopen the schedule.');
@@ -9,6 +9,14 @@ export function saveWorkout(state,workout,copyDays=[],originalId=null,id=()=>cry
  state.weeklyTraining=[...sessions,...copies];return copies.length;
 }
 
+export function addDateExercise(state,date,input,id=()=>crypto.randomUUID()){
+ if(!validDate(date))throw Error('Choose a valid workout date.');
+ const clean=validateExercise({...input,id:'date-exercise-'+id()});
+ const day=state.days[date]??freshDay(date,state.weeklyTraining),overrides=day.trainingTimingOverrides||[];
+ if(overrides.length>=100)throw Error('This day already has 100 workout changes.');
+ day.trainingTimingOverrides=[...overrides,validateDateWorkoutOverride(clean)];state.days[date]=day;
+ return clean;
+}
 export function saveDateWorkoutTiming(state,date,id,timing){
  const previous=state.days[date]?.trainingTimingOverrides?.find(x=>x.id===id);
  return saveDateWorkoutChange(state,date,id,{...previous,time:timing.time,duration:timing.duration});
