@@ -51,7 +51,8 @@ export async function bindHealthConnect(date,onSnapshot=()=>{}){
   onSnapshot();
  }catch{
   msg(control,'Health Connect status unavailable. Your diary is unchanged.');
-  if(current(overview)){snapshot=null;onSnapshot();}
+  // A failed refresh must not discard other imported metrics for this session.
+  if(current(overview))onSnapshot();
  }
 }
 export function healthUpdatedAt(){
